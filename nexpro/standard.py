@@ -158,6 +158,25 @@ class _Record(dict):
         return default
 
 
+def _check_function_type(function, parameter, expected, value, resolve):
+    actual = _type_of(value)
+    if expected in RECORD_FIELD_TYPES:
+        matches = actual == expected
+    else:
+        definition = resolve(expected)
+        matches = isinstance(value, _Record) and value.definition is definition
+        if isinstance(value, _Record):
+            actual = value.name
+    if not matches:
+        slot = "Return value" if parameter is None else f"Parameter '{parameter}'"
+        code = "function_return_type" if parameter is None else "function_parameter_type"
+        raise _CodedError(
+            code, f"{slot} of function '{function}' expects {expected}, got {actual}",
+            {"function": function, "parameter": parameter, "expected": expected, "actual": actual},
+        )
+    return value
+
+
 def _record_nested_types(field_types, resolve):
     return {field: resolve(name) for field, name in field_types.items() if name not in RECORD_FIELD_TYPES}
 

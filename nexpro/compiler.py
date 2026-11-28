@@ -81,8 +81,9 @@ def _call(scope, globals_, functions, aliases, namespace, name, arguments, named
 
 
 def _invoke(entry, name, arguments, named, convert=False):
-    parameters, default_count, function, _ = entry
-    return function(_argument_scope(name, parameters, default_count, arguments, named), convert)
+    parameters, default_count, function, _, validate_return = entry
+    value = function(_argument_scope(name, parameters, default_count, arguments, named), convert)
+    return validate_return(value) if validate_return is not None else value
 
 
 def _record_definition(functions, aliases, alias, name):
@@ -96,6 +97,13 @@ def _record_definition(functions, aliases, alias, name):
 def _record_definition_for_type(functions, aliases, annotation):
     alias, _, name = annotation.rpartition(".")
     return _record_definition(functions, aliases, alias or None, name)
+
+
+def _validate_function_value(functions, aliases, function, parameter, expected, value):
+    return _check_function_type(
+        function, parameter, expected, value,
+        lambda annotation: _record_definition_for_type(functions, aliases, annotation)[2],
+    )
 
 
 def _convert_nested_record(functions, aliases, field, annotation, values):
@@ -367,12 +375,23 @@ def _statements(statements, lines, indent):
                     f"_field_types, {validator}, {name}, _nested)"
                 )
             else:
+                for parameter, expected in statement.parameter_types.items():
+                    lines.append(
+                        f"{body_indent}_validate_function_value(_functions, _aliases, {statement.name!r}, "
+                        f"{parameter!r}, {expected!r}, _scope[{parameter!r}])"
+                    )
                 _statements(statement.body, lines, body_indent)
                 lines.append(f"{body_indent}return None")
             lines.function = outer
+            validate_return = "None"
+            if statement.return_type is not None:
+                validate_return = (
+                    f"lambda value: _validate_function_value(_functions, _aliases, "
+                    f"{statement.name!r}, None, {statement.return_type!r}, value)"
+                )
             lines.append(
                 f"{indent}_functions[{statement.name!r}] = "
-                f"({tuple(statement.parameters)!r}, {len(statement.defaults)}, {name}, {isinstance(statement, Record)})"
+                f"({tuple(statement.parameters)!r}, {len(statement.defaults)}, {name}, {isinstance(statement, Record)}, {validate_return})"
             )
         else:
             raise TypeError(f"Unsupported statement {type(statement).__name__}")

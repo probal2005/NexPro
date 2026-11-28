@@ -105,10 +105,12 @@ class Binary(Expression):
 
 
 class Function(Statement):
-    def __init__(self, name, parameters, body, defaults=()):
+    def __init__(self, name, parameters, body, defaults=(), parameter_types=None, return_type=None):
         self.name = name
         self.parameters = parameters
         self.defaults = defaults
+        self.parameter_types = parameter_types or {}
+        self.return_type = return_type
         self.body = body
 
 

@@ -131,7 +131,7 @@ def test_literals_default_output_and_version(tmp_path):
     assert result.stdout == 'quoted "text"\n1.5\n'
     result = run("nexpro", "version", cwd=tmp_path)
     assert result.stdout == f"NexPro {version('nexpro')}\n"
-    assert version("nexpro") == "5.6.0"
+    assert version("nexpro") == "5.7.0"
 
 
 def test_compile_cannot_overwrite_source(tmp_path):
@@ -804,3 +804,34 @@ def test_coalesce_is_lazy_and_only_treats_direct_missing_dict_keys_as_null(tmp_p
         data, *errors = outcome.stdout.splitlines()
         assert json.loads(data) == [0, False, "", 7]
         assert errors == ["invalid_index", "missing_key"]
+
+
+def test_typed_function_boundaries_in_both_execution_modes(tmp_path):
+    source = tmp_path / "typed.pa"
+    (tmp_path / "items.pa").write_text(
+        'export Item\nrecord Item(quantity: integer)\n', encoding="utf-8",
+    )
+    source.write_text(
+        'import "items.pa" as items\n'
+        'function total(item: items.Item, unit_price: integer = 3) -> integer\n'
+        '    return item.quantity * unit_price\nend\n'
+        'function broken() -> integer\n    try\n        return false\n'
+        '    catch (error)\n        return 42\n    end\nend\n'
+        'function implicit() -> null\nend\n'
+        'say total(items.Item(2))\nsay total(unit_price = 4, item = items.Item(3))\n'
+        'assert implicit() == null\n'
+        'try\n    say total(items.Item(2), true)\n'
+        'catch (error)\n    say error["code"]\n    say error["details"]["parameter"]\nend\n'
+        'record Item(quantity: integer)\n'
+        'try\n    say total(Item(2))\ncatch (error)\n    say error["code"]\nend\n'
+        'try\n    broken()\ncatch (error)\n    say error["code"]\nend\n',
+        encoding="utf-8",
+    )
+    compiled = run("nexpro", "compile", source, cwd=tmp_path)
+    assert compiled.returncode == 0, compiled.stderr
+    for args in (("nexpro", "run", source), (sys.executable, "-I", "-S", source.with_suffix(".py"))):
+        outcome = run(*args, cwd=tmp_path)
+        assert outcome.returncode == 0, outcome.stderr
+        assert outcome.stdout.splitlines() == [
+            "6", "12", "function_parameter_type", "unit_price", "function_parameter_type", "function_return_type",
+        ]

@@ -13,6 +13,7 @@ from nexpro.tokens import (
     NUMBER,
     ASSIGN,
     COALESCE,
+    ARROW,
     SAY,
     PLUS,
     MINUS,
@@ -370,12 +371,21 @@ class Parser:
         self.expect(RPAREN, "Expected ')' after arguments")
         return Call(name, arguments, namespace, tuple(named.items()))
 
+    def type_annotation(self, message="Expected a type annotation"):
+        token = self.current
+        if not self.match(IDENTIFIER, NULL):
+            self.expect(IDENTIFIER, message)
+        name = token.value
+        if token.type == IDENTIFIER and self.match(DOT):
+            name += "." + self.expect(IDENTIFIER, "Expected a record type after '.'").value
+        return name
+
     def function(self, *, record=False):
         name = self.expect(IDENTIFIER, "Expected record name" if record else "Expected function name")
         self.expect(LPAREN, "Expected '(' after function name")
         parameters = []
         defaults = []
-        field_types = {}
+        annotations = {}
         if not self.check(RPAREN):
             while True:
                 parameter = self.expect(IDENTIFIER, "Expected parameter name")
@@ -387,17 +397,9 @@ class Parser:
                         self.filename,
                     )
                 parameters.append(parameter.value)
-                if record and self.match(COLON):
-                    annotation = self.current
-                    if not self.match(IDENTIFIER, NULL):
-                        raise ParserError(
-                            "Expected a record field type",
-                            annotation.line, annotation.column, self.filename,
-                        )
-                    field_type = annotation.value
-                    if annotation.type == IDENTIFIER and self.match(DOT):
-                        field_type += "." + self.expect(IDENTIFIER, "Expected a record type after '.'").value
-                    field_types[parameter.value] = field_type
+                if self.match(COLON):
+                    annotation_error = "Expected a record field type" if record else "Expected a parameter type"
+                    annotations[parameter.value] = self.type_annotation(annotation_error)
                 if self.match(ASSIGN):
                     defaults.append(self.expression())
                 elif defaults:
@@ -426,11 +428,12 @@ class Parser:
                 self.expect(COMMA, "Expected ',' after rule condition")
                 message = self.expect(STRING, "Expected a rule error message")
                 rules.append((label.value, condition, message.value))
-            return Record(name.value, parameters, defaults, field_types, rules)
+            return Record(name.value, parameters, defaults, annotations, rules)
 
+        return_type = self.type_annotation() if self.match(ARROW) else None
         body = self.block(END, in_function=True)
         self.expect(END, "Expected 'end' after function body")
-        return Function(name.value, parameters, body, defaults)
+        return Function(name.value, parameters, body, defaults, annotations, return_type)
 
     @staticmethod
     def contains_call(node):

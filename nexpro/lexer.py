@@ -24,6 +24,7 @@ from nexpro.tokens import (
     KEYWORDS,
     ASSIGN,
     COALESCE,
+    ARROW,
 
 PLUS,
 MINUS,
@@ -443,6 +444,9 @@ class Lexer:
 
         if ch == "-":
             self.advance()
+            if self.current == ">":
+                self.advance()
+                return Token(ARROW, "->", line, column)
             return Token(MINUS, "-", line, column)
 
         # *

@@ -43,7 +43,7 @@ from nexpro.data_builtins import DATA_BUILTINS, _argument_scope, _call_builtin, 
 from nexpro.errors import EXECUTION_ERRORS
 from nexpro.errors import RuntimeError as NexProRuntimeError
 from nexpro.runtime import Runtime
-from nexpro.standard import STANDARD_MODULES, _FunctionValue, _Record, _read_index, _check_record_rule, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
+from nexpro.standard import STANDARD_MODULES, _FunctionValue, _Record, _read_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
 
 
 BINARY_OPERATORS = {
@@ -475,9 +475,17 @@ class Interpreter:
                     (lambda values: self.validate_record_rules(function, values)) if function.rules else None,
                     function, nested_types,
                 )
-            self.visit_block(function.body)
-        except _ReturnFromFunction as returned:
-            return returned.value
+            for parameter, expected in function.parameter_types.items():
+                self.check_function_type(function, parameter, expected, self.runtime.get(parameter))
+            try:
+                self.visit_block(function.body)
+            except _ReturnFromFunction as returned:
+                result = returned.value
+            else:
+                result = None
+            if function.return_type is not None:
+                self.check_function_type(function, None, function.return_type, result)
+            return result
         except NexProRuntimeError as error:
             if allow_builtin:
                 error.add_frame(caller_name, node.location)
@@ -486,4 +494,8 @@ class Interpreter:
             self.runtime = caller
             self.function_name = caller_name
             self.function_depth -= 1
-        return None
+
+    def check_function_type(self, function, parameter, expected, value):
+        return _check_function_type(
+            function.name, parameter, expected, value, lambda name: self.resolve_record_type(name)[1],
+        )
