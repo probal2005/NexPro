@@ -4,7 +4,7 @@ from inspect import getsource
 
 from nexpro import data_builtins, standard
 from nexpro.ast import (
-    Member, OptionalMember, OptionalIndex, Module, Slice, Assert, Assign, Binary, Boolean, Call, Function, If, Null, Number, Record, Return, Say, String,
+    Member, OptionalMember, OptionalIndex, Module, Slice, Assert, Assign, Binary, Boolean, Call, Function, If, Match, Null, Number, Record, Return, Say, String,
     Unary, Variable, While, Index, ListLiteral, ListComprehension, DictionaryComprehension, Interpolation, For, Break, Continue, Logical, Coalesce, Lambda, Dictionary, SetItem, Try, Throw,
 )
 from nexpro.errors import EXECUTION_ERRORS
@@ -353,6 +353,28 @@ def _statements(statements, lines, indent):
         elif isinstance(statement, Return):
             value = _expression(statement.value, lines, indent)
             lines.append(f"{indent}return {value}")
+        elif isinstance(statement, Match):
+            subject = _expression(statement.subject, lines, indent)
+            matched = f"_matched_{len(lines)}"
+            lines.append(f"{indent}{matched} = False")
+            inner = indent + "    "
+            branch = inner + "    "
+            for mode, pattern, binding, body in statement.cases:
+                lines.append(f"{indent}if not {matched}:")
+                if mode == "is":
+                    test = (f"_matches_type({pattern!r}, {subject}, "
+                            "lambda name: _record_definition_for_type(_functions, _aliases, name)[2])")
+                else:
+                    value = _expression(pattern, lines, inner)
+                    test = f"_matches_value({subject}, {value})"
+                lines.emit(f"{inner}if {test}:", statement)
+                lines.append(f"{branch}{matched} = True")
+                if binding is not None:
+                    lines.append(f"{branch}_scope[{binding!r}] = {subject}")
+                _statements(body, lines, branch)
+            if statement.otherwise:
+                lines.append(f"{indent}if not {matched}:")
+                _statements(statement.otherwise, lines, inner)
         elif isinstance(statement, If):
             condition = _expression(statement.condition, lines, indent)
             lines.emit(f"{indent}if {condition}:", statement)

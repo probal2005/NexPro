@@ -77,6 +77,7 @@ from nexpro.ast import (
     Null,
     If,
     While,
+    Match,
     Index,
     ListLiteral,
     ListComprehension,
@@ -112,6 +113,8 @@ class Parser:
         self.tokens = tokens
         self.position = 0
         self.current = self.tokens[0]
+        self.type_aliases = {}
+        self.annotation_users = []
 
     # ==========================================================
     # Navigation
@@ -497,7 +500,22 @@ class Parser:
         return Lambda(tuple(parameters), self.expression())
 
     def type_annotation(self, message="Expected a type annotation"):
+        first = self.type_atom(message)
+        if not self.match(PIPE):
+            return first
+        options = [first, self.type_atom(message)]
+        while self.match(PIPE):
+            options.append(self.type_atom(message))
+        return "union", tuple(options), False
+
+    def type_atom(self, message):
         token = self.current
+        if self.match(LPAREN):
+            annotation = self.type_annotation(message)
+            self.expect(RPAREN, "Expected ')' after type")
+            if self.match(QUESTION):
+                return self.nullable_type(annotation)
+            return annotation
         if not self.match(IDENTIFIER, NULL):
             self.expect(IDENTIFIER, message)
         name = token.value
@@ -560,12 +578,16 @@ class Parser:
                 self.expect(COMMA, "Expected ',' after rule condition")
                 message = self.expect(STRING, "Expected a rule error message")
                 rules.append((label.value, condition, message.value))
-            return Record(name.value, parameters, defaults, annotations, rules)
+            declaration = Record(name.value, parameters, defaults, annotations, rules)
+            self.annotation_users.append(declaration)
+            return declaration
 
         return_type = self.type_annotation() if self.match(ARROW) else None
         body = self.block(END, in_function=True)
         self.expect(END, "Expected 'end' after function body")
-        return Function(name.value, parameters, body, defaults, annotations, return_type)
+        declaration = Function(name.value, parameters, body, defaults, annotations, return_type)
+        self.annotation_users.append(declaration)
+        return declaration
 
     @staticmethod
     def contains_call(node):
@@ -590,6 +612,78 @@ class Parser:
         token = self.current
         node = self.parse_statement(in_function, top_level, in_loop)
         return self.locate(node, token)
+
+    @staticmethod
+    def nullable_type(annotation):
+        if isinstance(annotation, str):
+            return annotation.removesuffix("?") + "?"
+        name, arguments, _ = annotation
+        return name, arguments, True
+
+    def resolve_type_aliases(self):
+        cache = {}
+        active = set()
+
+        def expand(annotation):
+            if isinstance(annotation, tuple):
+                name, args, nullable = annotation
+                return name, tuple(map(expand, args)), nullable
+            name = annotation.removesuffix("?")
+            if name not in self.type_aliases:
+                return annotation
+            target, token = self.type_aliases[name]
+            if name in active:
+                raise ParserError(f"Circular type alias '{name}'", token.line, token.column, self.filename)
+            if name not in cache:
+                active.add(name)
+                cache[name] = expand(target)
+                active.remove(name)
+            return self.nullable_type(cache[name]) if annotation.endswith("?") else cache[name]
+
+        for name in self.type_aliases:
+            expand(name)
+        for node in self.annotation_users:
+            if isinstance(node, Match):
+                node.cases = [
+                    (mode, expand(pattern) if mode == "is" else pattern, binding, body)
+                    for mode, pattern, binding, body in node.cases
+                ]
+            elif isinstance(node, Record):
+                node.field_types = {name: expand(t) for name, t in node.field_types.items()}
+            else:
+                node.parameter_types = {name: expand(t) for name, t in node.parameter_types.items()}
+                if node.return_type is not None:
+                    node.return_type = expand(node.return_type)
+
+    def is_match_case(self):
+        following = self.peek()
+        return (self.check(IDENTIFIER) and self.current.value == "case"
+                and following.type == IDENTIFIER and following.value in ("is", "value"))
+
+    def match_statement(self, in_function, in_loop):
+        subject = self.expression()
+        cases = []
+        while self.is_match_case():
+            self.advance()
+            mode = self.current.value
+            self.advance()
+            pattern = self.type_annotation() if mode == "is" else self.expression()
+            binding = None
+            if mode == "is" and self.check(IDENTIFIER) and self.current.value == "as":
+                self.advance()
+                binding = self.expect(IDENTIFIER, "Expected a pattern binding").value
+            body = []
+            while not (self.is_end() or self.check(END) or self.check(ELSE) or self.is_match_case()):
+                body.append(self.statement(in_function=in_function, in_loop=in_loop))
+            cases.append((mode, pattern, binding, body))
+        if not cases:
+            token = self.current
+            raise ParserError("Expected a match case", token.line, token.column, self.filename)
+        otherwise = self.block(END, in_function=in_function, in_loop=in_loop) if self.match(ELSE) else []
+        self.expect(END, "Expected 'end' after match")
+        node = Match(subject, cases, otherwise)
+        self.annotation_users.append(node)
+        return node
 
     def parse_statement(self, in_function, top_level, in_loop):
         if top_level and self.check(IDENTIFIER) and self.current.value == "record" and self.peek().type == IDENTIFIER:
@@ -663,6 +757,9 @@ class Parser:
         if self.check(IDENTIFIER):
             token = self.current
             following = self.peek()
+            if token.value == "match" and following.type not in (EOF, ASSIGN, LPAREN, LBRACKET, DOT, QUESTION):
+                self.advance()
+                return self.match_statement(in_function, in_loop)
             if token.value == "assert" and following is not None and following.type not in (
                 ASSIGN, LPAREN, LBRACKET, DOT,
             ):
@@ -724,10 +821,24 @@ class Parser:
 
         while not self.is_end():
 
-            statements.append(
-                self.statement(top_level=True)
-            )
+            if self.check(IDENTIFIER) and self.current.value == "type" and self.peek().type == IDENTIFIER:
+                self.advance()
+                name = self.expect(IDENTIFIER, "Expected type alias name")
+                self.expect(ASSIGN, "Expected '=' after type alias")
+                if name.value in self.type_aliases or name.value in (
+                    "integer", "float", "boolean", "string", "list", "dictionary", "record",
+                    "decimal", "date", "queue", "linked_list",
+                ):
+                    raise ParserError("Type alias name is reserved or already declared", name.line, name.column, self.filename)
+                self.type_aliases[name.value] = self.type_annotation(), name
+            else:
+                statements.append(self.statement(top_level=True))
 
+        for statement in statements:
+            if isinstance(statement, Record) and statement.name in self.type_aliases:
+                _, name = self.type_aliases[statement.name]
+                raise ParserError("Type alias conflicts with a record name", name.line, name.column, self.filename)
+        self.resolve_type_aliases()
         return Program(statements)
 
 

@@ -29,6 +29,7 @@ from nexpro.ast import (
     Null,
     If,
     While,
+    Match,
     Index,
     ListLiteral,
     ListComprehension,
@@ -48,7 +49,7 @@ from nexpro.data_builtins import DATA_BUILTINS, _argument_scope, _call_builtin, 
 from nexpro.errors import EXECUTION_ERRORS
 from nexpro.errors import RuntimeError as NexProRuntimeError
 from nexpro.runtime import Runtime
-from nexpro.standard import STANDARD_MODULES, _FunctionValue, _bindings, _display_text, _binary_value, _unary_number, _Record, _read_index, _optional_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
+from nexpro.standard import STANDARD_MODULES, _FunctionValue, _bindings, _display_text, _matches_type, _matches_value, _binary_value, _unary_number, _Record, _read_index, _optional_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
 
 
 class _ReturnFromFunction(Exception):
@@ -214,6 +215,17 @@ class Interpreter:
             if not self.visit(node.condition):
                 raise NexProRuntimeError("Assertion failed")
             return None
+
+        elif isinstance(node, Match):
+            subject = self.visit(node.subject)
+            for mode, pattern, binding, body in node.cases:
+                matches = (_matches_type(pattern, subject, lambda name: self.resolve_record_type(name)[1])
+                           if mode == "is" else _matches_value(subject, self.visit(pattern)))
+                if matches:
+                    if binding is not None:
+                        self.runtime.set(binding, subject)
+                    return self.visit_block(body)
+            return self.visit_block(node.otherwise)
 
         elif isinstance(node, If):
             body = node.then_body if self.visit(node.condition) else node.else_body

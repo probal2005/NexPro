@@ -161,6 +161,13 @@ class If(Statement):
         self.else_body = else_body
 
 
+class Match(Statement):
+    def __init__(self, subject, cases, otherwise):
+        self.subject = subject
+        self.cases = cases
+        self.otherwise = otherwise
+
+
 class While(Statement):
     def __init__(self, condition, body):
         self.condition = condition

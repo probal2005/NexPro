@@ -225,6 +225,9 @@ def _annotation_name(annotation):
     if isinstance(annotation, str):
         return annotation
     name, args, nullable = annotation
+    if name == "union":
+        combined = " | ".join(map(_annotation_name, args))
+        return f"({combined})?" if nullable else combined
     return f"{name}[{', '.join(map(_annotation_name, args))}]" + ("?" if nullable else "")
 
 
@@ -257,7 +260,10 @@ def _annotation_failure(annotation, value, resolve, path):
         name, arguments, nullable = annotation
         if value is None and nullable:
             return None
-        if actual == name:
+        if name == "union":
+            if any(_annotation_failure(option, value, resolve, path) is None for option in arguments):
+                return None
+        elif actual == name:
             if name == "list":
                 for index, item in enumerate(value):
                     failure = _annotation_failure(arguments[0], item, resolve, f"{path}[{index}]")
@@ -306,10 +312,35 @@ def _nested_record_error(field, code, message, details):
     return _CodedError(code, message, details)
 
 
+def _convert_typed_value(annotation, value, names, convert, path):
+    if isinstance(annotation, str):
+        name = annotation.removesuffix("?")
+        if name in names and type(value) is dict:
+            return convert(path, name, value)
+    else:
+        kind, args, _ = annotation
+        if kind == "list" and type(value) is list:
+            return [_convert_typed_value(args[0], item, names, convert, f"{path}[{index}]")
+                    for index, item in enumerate(value)]
+        if kind == "dictionary" and type(value) is dict:
+            return {key: _convert_typed_value(args[1], item, names, convert, f"{path}[{key!r}]")
+                    for key, item in value.items()}
+    return value
+
+
 def _convert_record_fields(values, field_types, nested_types, convert):
     for field, annotation in field_types.items():
-        if isinstance(annotation, str) and nested_types[field] and type(values.get(field)) is dict:
-            values[field] = convert(field, annotation.removesuffix("?"), values[field])
+        if field in values and nested_types[field]:
+            values[field] = _convert_typed_value(annotation, values[field], nested_types[field], convert, field)
+
+
+def _matches_type(annotation, value, resolve):
+    definitions = {name: resolve(name) for name in dict.fromkeys(_annotation_names(annotation))}
+    return _annotation_failure(annotation, value, definitions.__getitem__, "") is None
+
+
+def _matches_value(subject, value):
+    return type(subject) is type(value) and subject == value
 
 
 def _check_record_rule(name, rule, condition, message):
