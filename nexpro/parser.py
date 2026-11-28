@@ -400,6 +400,13 @@ class Parser:
         name = token.value
         if token.type == IDENTIFIER and self.match(DOT):
             name += "." + self.expect(IDENTIFIER, "Expected a record type after '.'").value
+        if name in ("list", "dictionary") and self.match(LBRACKET):
+            args = [self.type_annotation()]
+            if name == "dictionary":
+                self.expect(COMMA, "Expected ',' between dictionary key and value types")
+                args.append(self.type_annotation())
+            self.expect(RBRACKET, "Expected ']' after collection type")
+            return name, tuple(args), self.match(QUESTION)
         return name + "?" if self.match(QUESTION) else name
 
     def function(self, *, record=False):

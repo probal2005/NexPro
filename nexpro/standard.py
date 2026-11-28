@@ -151,12 +151,18 @@ class _Record(dict):
         expected = self.field_types.get(field)
         if expected is None:
             return
-        matches, actual = _match_annotation(expected, value, lambda name: self.nested_types[field])
-        if not matches:
-            raise _CodedError(
-                "record_field_type", f"Field '{field}' of record '{self.name}' expects {expected}, got {actual}",
-                {"record": self.name, "field": field, "expected": expected, "actual": actual},
-            )
+        failure = _annotation_failure(expected, value, self.nested_types[field].__getitem__, field)
+        if failure:
+            self._type_error(field, *failure)
+
+    def _type_error(self, field, expected, actual, path):
+        details = {"record": self.name, "field": field, "expected": expected, "actual": actual}
+        if path != field:
+            details["path"] = path
+        raise _CodedError(
+            "record_field_type", f"Field '{path}' of record '{self.name}' expects {expected}, got {actual}",
+            details,
+        )
 
     def __setitem__(self, key, value):
         self.apply({key: value})
@@ -176,36 +182,81 @@ class _Record(dict):
         return default
 
 
-def _match_annotation(expected, value, resolve):
+def _annotation_name(annotation):
+    if isinstance(annotation, str):
+        return annotation
+    name, args, nullable = annotation
+    return f"{name}[{', '.join(map(_annotation_name, args))}]" + ("?" if nullable else "")
+
+
+def _annotation_names(annotation):
+    if isinstance(annotation, str):
+        name = annotation.removesuffix("?")
+        if name not in RECORD_FIELD_TYPES:
+            yield name
+    else:
+        for argument in annotation[1]:
+            yield from _annotation_names(argument)
+
+
+def _annotation_failure(annotation, value, resolve, path):
     actual = _type_of(value)
-    if expected.endswith("?") and value is None:
-        return True, actual
-    base = expected.removesuffix("?")
-    if base in RECORD_FIELD_TYPES:
-        return actual == base, actual
-    definition = resolve(base)
-    if isinstance(value, _Record):
-        return value.definition is definition, value.name
-    return False, actual
+    if isinstance(annotation, str):
+        base = annotation.removesuffix("?")
+        if value is None and annotation.endswith("?"):
+            return None
+        if base in RECORD_FIELD_TYPES:
+            if actual == base:
+                return None
+        else:
+            definition = resolve(base)
+            if isinstance(value, _Record):
+                if value.definition is definition:
+                    return None
+                actual = value.name
+    else:
+        name, arguments, nullable = annotation
+        if value is None and nullable:
+            return None
+        if actual == name:
+            if name == "list":
+                for index, item in enumerate(value):
+                    failure = _annotation_failure(arguments[0], item, resolve, f"{path}[{index}]")
+                    if failure:
+                        return failure
+            else:
+                for key, item in value.items():
+                    entry = f"{path}[{key!r}]"
+                    failure = (_annotation_failure(arguments[0], key, resolve, f"{entry}.key")
+                               or _annotation_failure(arguments[1], item, resolve, entry))
+                    if failure:
+                        return failure
+            return None
+    return _annotation_name(annotation), actual, path
 
 
 def _check_function_type(function, parameter, expected, value, resolve):
-    matches, actual = _match_annotation(expected, value, resolve)
-    if not matches:
+    if not isinstance(expected, str):
+        definitions = {name: resolve(name) for name in dict.fromkeys(_annotation_names(expected))}
+        resolve = definitions.__getitem__
+    root = parameter if parameter is not None else "return"
+    failure = _annotation_failure(expected, value, resolve, root)
+    if failure:
+        expected, actual, path = failure
         slot = "Return value" if parameter is None else f"Parameter '{parameter}'"
+        details = {"function": function, "parameter": parameter, "expected": expected, "actual": actual}
+        if path != root:
+            details["path"] = path
+            slot += f" at {path}"
         code = "function_return_type" if parameter is None else "function_parameter_type"
-        raise _CodedError(
-            code, f"{slot} of function '{function}' expects {expected}, got {actual}",
-            {"function": function, "parameter": parameter, "expected": expected, "actual": actual},
-        )
+        raise _CodedError(code, f"{slot} of function '{function}' expects {expected}, got {actual}", details)
     return value
 
 
 def _record_nested_types(field_types, resolve):
     return {
-        field: resolve(base)
-        for field, name in field_types.items()
-        if (base := name.removesuffix("?")) not in RECORD_FIELD_TYPES
+        field: {name: resolve(name) for name in dict.fromkeys(_annotation_names(annotation))}
+        for field, annotation in field_types.items()
     }
 
 
@@ -217,9 +268,9 @@ def _nested_record_error(field, code, message, details):
 
 
 def _convert_record_fields(values, field_types, nested_types, convert):
-    for field in nested_types:
-        if type(values.get(field)) is dict:
-            values[field] = convert(field, field_types[field].removesuffix("?"), values[field])
+    for field, annotation in field_types.items():
+        if isinstance(annotation, str) and nested_types[field] and type(values.get(field)) is dict:
+            values[field] = convert(field, annotation.removesuffix("?"), values[field])
 
 
 def _check_record_rule(name, rule, condition, message):

@@ -131,7 +131,7 @@ def test_literals_default_output_and_version(tmp_path):
     assert result.stdout == 'quoted "text"\n1.5\n'
     result = run("nexpro", "version", cwd=tmp_path)
     assert result.stdout == f"NexPro {version('nexpro')}\n"
-    assert version("nexpro") == "5.11.0"
+    assert version("nexpro") == "5.12.0"
 
 
 def test_compile_cannot_overwrite_source(tmp_path):
@@ -958,3 +958,34 @@ def test_anonymous_function_callbacks_and_closures_in_both_execution_modes(tmp_p
     checked = run("nexpro", "check", source, cwd=tmp_path)
     assert checked.returncode == 1
     assert "Duplicate parameter 'row'" in checked.stderr
+
+
+def test_typed_collections_report_failing_elements_in_both_execution_modes(tmp_path):
+    source = tmp_path / "main.pa"
+    source.write_text(
+        'record Invoice(amount: integer)\n'
+        'record Ledger(counts: dictionary[string, list[integer?]]? = null)\n'
+        'function total(invoices: list[Invoice]) -> integer\n'
+        '    result = 0\n    for invoice in invoices\n'
+        '        result = result + invoice.amount\n    end\n    return result\nend\n'
+        'function broken() -> list[integer]\n    return [false]\nend\n'
+        'say total([])\nsay total([Invoice(4), Invoice(3)])\n'
+        'ledger = Ledger()\nledger.counts = {"A": [1, null]}\n'
+        'try\n    say total([Invoice(4), 3])\n'
+        'catch (error)\n    say error["details"]["path"]\nend\n'
+        'try\n    ledger.counts = {"A": [1, "bad"]}\n'
+        'catch (error)\n    say error["details"]["path"]\nend\n'
+        'try\n    ledger.counts = {2: []}\n'
+        'catch (error)\n    say error["details"]["path"]\nend\n'
+        'try\n    broken()\ncatch (error)\n    say error["details"]["path"]\nend\n'
+        'say ledger.counts["A"][0]\n',
+        encoding="utf-8",
+    )
+    compiled = run("nexpro", "compile", source, cwd=tmp_path)
+    assert compiled.returncode == 0, compiled.stderr
+    for args in (("nexpro", "run", source), (sys.executable, "-I", "-S", source.with_suffix(".py"))):
+        outcome = run(*args, cwd=tmp_path)
+        assert outcome.returncode == 0, outcome.stderr
+        assert outcome.stdout.splitlines() == [
+            "0", "7", "invoices[1]", "counts['A'][1]", "counts[2].key", "return[0]", "1",
+        ]
