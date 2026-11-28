@@ -3,6 +3,7 @@
 import csv
 import json
 import math
+import re
 import statistics
 import sys
 from collections import deque
@@ -283,6 +284,27 @@ def _configure_stdio():
         for stream in (sys.stdin, sys.stdout, sys.stderr):
             if hasattr(stream, "reconfigure"):
                 stream.reconfigure(encoding="utf-8")
+
+
+def _parse_decimal(text, pattern, convert):
+    if not isinstance(text, str):
+        raise TypeError("Expected text to parse.")
+    text = text.strip()
+    if not re.fullmatch(pattern, text):
+        return None
+    try:
+        return convert(text)
+    except (ValueError, OverflowError):
+        return None
+
+
+def _parse_int(text):
+    return _parse_decimal(text, r"[+-]?[0-9]+", int)
+
+
+def _parse_float(text):
+    value = _parse_decimal(text, r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", float)
+    return value if value is not None and math.isfinite(value) else None
 
 
 def _json_parse(text):
@@ -702,6 +724,7 @@ STANDARD_MODULES = {
     "std/text": {
         "replace": _text_replace, "find": _text_find, "contains": _text_contains,
         "starts_with": _text_starts_with, "ends_with": _text_ends_with,
+        "parse_int": _parse_int, "parse_float": _parse_float,
     },
     "std/list": {"insert": _list_insert, "pop": _list_pop, "remove": _list_remove, "unique": _list_unique,
                  "map": _list_map, "filter": _list_filter, "find": _list_find,

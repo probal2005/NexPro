@@ -131,7 +131,7 @@ def test_literals_default_output_and_version(tmp_path):
     assert result.stdout == 'quoted "text"\n1.5\n'
     result = run("nexpro", "version", cwd=tmp_path)
     assert result.stdout == f"NexPro {version('nexpro')}\n"
-    assert version("nexpro") == "5.9.0"
+    assert version("nexpro") == "5.10.0"
 
 
 def test_compile_cannot_overwrite_source(tmp_path):
@@ -902,3 +902,25 @@ def test_nullable_fields_and_function_defaults_in_both_execution_modes(tmp_path)
             "100", "100", "100", "90", "5", "null", "0",
             "null", "30", "null", "integer?", "record_field_type",
         ]
+
+
+def test_safe_number_parsing_in_both_execution_modes(tmp_path):
+    source = tmp_path / "main.pa"
+    source.write_text(
+        'import "std/text" as text\nimport "std/csv" as csv\nimport "std/json" as json\n'
+        'row = csv.parse("discount,price\\nbad,0\\n")[0]\n'
+        'say json.stringify([text.parse_int(row["discount"]) ?? 5, text.parse_int(row["price"]) ?? 7, '
+        'text.parse_int("  +12  "), text.parse_int("0x10"), text.parse_int("1_000"), text.parse_int("3.5"), '
+        'text.parse_float(" -.5e2 "), text.parse_float("2."), text.parse_float("NaN"), '
+        'text.parse_float("1e999"), text.parse_float("1e"), text.parse_float("")])\n'
+        'try\n    say text.parse_int(3)\ncatch (error)\n    say error["code"]\nend\n',
+        encoding="utf-8",
+    )
+    compiled = run("nexpro", "compile", source, cwd=tmp_path)
+    assert compiled.returncode == 0, compiled.stderr
+    for args in (("nexpro", "run", source), (sys.executable, "-I", "-S", source.with_suffix(".py"))):
+        outcome = run(*args, cwd=tmp_path)
+        assert outcome.returncode == 0, outcome.stderr
+        data, error = outcome.stdout.splitlines()
+        assert json.loads(data) == [5, 0, 12, None, None, None, -50.0, 2.0, None, None, None, None]
+        assert error == "invalid_type"
