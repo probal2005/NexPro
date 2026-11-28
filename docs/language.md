@@ -210,24 +210,92 @@ Import `"std/text"`, `"std/list"`, or `"std/dict"` with an alias.
 | List | `pop(items, index)` | Remove and return the indexed item. The index defaults to `-1`. An invalid index raises an error. |
 | List | `remove(items, value)` | Remove the first equal item and return `true`. Return `false` when absent. |
 | List | `unique(items)` | Return a new list with the first occurrence of each value, in order. Accepts nested lists and dictionaries. |
+| List | `map(items, function)` | Return the result of calling the function once per item, in input order. |
+| List | `filter(items, predicate)` | Return the items whose predicate result is true in a condition. |
+| List | `find(items, predicate)` | Return the first matching item, or `null` when there is no match. |
+| List | `group_by(items, function)` | Group items in a dictionary by their computed keys. Groups appear in first-seen key order and retain input order within each group. |
+| List | `sort_by(items, function, descending)` | Return a newly sorted list using the computed keys. Equal keys keep their original order. Omit `descending` for ascending order. |
+| List | `reduce(items, function, initial)` | Call the function with the accumulator and item, from left to right. Return `initial` for an empty list. |
+| Dictionary | `values(record)` | Return the values in insertion order. |
+| Dictionary | `items(record)` | Return two-element `[key, value]` lists in insertion order. |
 | Dictionary | `has(record, key)` | Test whether the key exists, regardless of its value. |
 | Dictionary | `remove(record, key, default)` | Remove and return the value, or return the fallback when absent. Without a fallback, a missing key produces the missing value. |
 | Dictionary | `merge(left, right)` | Return a shallow copy with both sets of entries. Right-hand values win on shared keys. |
+
+### Passing functions as values
+
+Refer to a declared function by its name without parentheses. For an
+imported function, use the module alias and exported name, such as
+`rules.quantity`. You can pass these values to collection helpers, store them
+in variables, or call a variable that contains one. Variable reads prefer
+local and global values of the same name. Calls keep existing function and
+built-in name resolution before looking for a function stored in a variable.
+
+Collection helpers visit a snapshot of the input in its original order.
+For empty input, `map`, `filter`, and `sort_by` return empty lists and
+`group_by` returns an empty dictionary. Group keys must be valid dictionary
+keys, and sorting keys must be mutually comparable.
+
+```nexpro
+import "std/list" as lists
+
+function quantity(row: dictionary) -> integer
+    return row["quantity"] ?? 0
+end
+
+function add_quantity(total: integer, row: dictionary) -> integer
+    return total + quantity(row)
+end
+
+rows = [{"quantity": 4}, {}, {"quantity": 6}]
+say lists.map(rows, quantity)
+say lists.reduce(rows, add_quantity, 0)
+```
+
+This prints `[4, 0, 6]` and `10`.
 
 ## Optional values and arguments
 
 `null` represents a missing value. It is false in a condition, prints as
 `null`, and corresponds to JSON `null`. A function that reaches the end
 without returning also yields `null`. Use `type_of(value)` to get `null`,
-`boolean`, `integer`, `float`, `string`, `list`, or `dictionary` as text.
+`boolean`, `integer`, `float`, `string`, `list`, `dictionary`, or
+`function` as text for these values.
 
 Required parameters come before defaulted parameters. Omitted defaults are
 evaluated in parameter order on each call, so a default can use earlier
 parameters. Passing `null` explicitly supplies a value.
 
+The expression `value ?? fallback` uses the fallback only when the left
+side is `null`. A direct lookup on the left, such as `row["discount"] ?? 0`,
+also uses the fallback if the dictionary key is missing. A list index out of
+range or an error while evaluating an inner lookup still raises an error.
+Zero, false, and empty values are preserved. `??` binds less tightly than
+`or` and chains evaluate from left to right.
+
 `elif` adds a condition to an `if` block. Only the first matching branch
 runs. An optional `else` handles the remaining cases. See
 [the invoice example](../examples/invoice_total.pa).
+
+## Typed functions
+
+Function annotations are optional:
+
+```nexpro
+function total(quantity: integer, unit_price: integer = 3) -> integer
+    return quantity * unit_price
+end
+
+say total(4)
+```
+
+NexPro checks annotated parameters after binding defaults and named
+arguments, then checks the return value when the function exits. An implicit
+return supplies `null`. Use the same type names as for record fields, including
+a local record name or a qualified name such as `inventory.Item`. Named
+record annotations require an instance of that specific record. Values are
+checked without conversion. Structured errors use `function_parameter_type`
+or `function_return_type` and report the expected and actual types.
 
 ## Recoverable errors
 

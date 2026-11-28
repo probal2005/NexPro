@@ -58,11 +58,11 @@ or attach imported sibling `.pa` files. Select **Stop** to interrupt a running p
 ### Install the CLI
 
 Use Python 3.11 or later. Download the wheel from the
-[5.7.0 release](https://github.com/probal2005/NexPro/releases/tag/v5.7.0),
+[5.8.0 release](https://github.com/probal2005/NexPro/releases/tag/v5.8.0),
 then run these commands from your download directory.
 
 ```sh
-python -m pip install ./nexpro-5.7.0-py3-none-any.whl
+python -m pip install ./nexpro-5.8.0-py3-none-any.whl
 nexpro version
 ```
 

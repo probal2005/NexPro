@@ -4,14 +4,14 @@
 program        -> (import | export | function | record | statement)* EOF
 import         -> "import" STRING ("as" IDENTIFIER)?
 export         -> "export" IDENTIFIER ("," IDENTIFIER)*
-function       -> "function" IDENTIFIER "(" parameters? ")" function_body "end"
+function       -> "function" IDENTIFIER "(" parameters? ")" ("->" type)? function_body "end"
 record         -> "record" IDENTIFIER "(" fields? ")" rule*
 rule           -> "where" STRING "," expression "," STRING
 fields         -> field ("," field)*
-field          -> IDENTIFIER (":" field_type)? ("=" expression)?
+field          -> IDENTIFIER (":" type)? ("=" expression)?
 parameters     -> parameter ("," parameter)*
-field_type     -> IDENTIFIER ("." IDENTIFIER)? | "null"
-parameter      -> IDENTIFIER ("=" expression)?
+type     -> IDENTIFIER ("." IDENTIFIER)? | "null"
+parameter      -> IDENTIFIER (":" type)? ("=" expression)?
 function_body  -> statement*
 block          -> statement*
 statement      -> assignment
@@ -26,7 +26,8 @@ statement      -> assignment
                 | "return" expression
                 | call
 assignment     -> IDENTIFIER ("[" expression "]" | "." IDENTIFIER)* "=" expression
-expression     -> logical_and ("or" logical_and)*
+expression     -> logical_or ("??" logical_or)*
+logical_or     -> logical_and ("or" logical_and)*
 logical_and    -> logical_not ("and" logical_not)*
 logical_not    -> "not" logical_not | comparison
 comparison     -> addition (comparison_op addition)?

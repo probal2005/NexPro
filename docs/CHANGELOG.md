@@ -4,6 +4,22 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v5.8.0
+
+- Added stable key-based sorting, grouping, and left-to-right reduction for lists.
+
+## v5.7.0
+
+- Added optional checked function parameter and return annotations, including named record types.
+
+## v5.6.0
+
+- Added lazy null coalescing with `??` and direct dictionary lookup fallbacks.
+
+## v5.5.0
+
+- Added function values, list callbacks, and dictionary value and item accessors.
+
 ## v5.4.0
 
 - Added release versions and dependency constraints for local packages.

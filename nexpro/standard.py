@@ -65,8 +65,7 @@ class _FunctionValue:
 
 
 def _check_list_callback(items, function):
-    if not isinstance(items, list):
-        raise TypeError("Expected a list.")
+    _as_list(items)
     if not isinstance(function, _FunctionValue):
         raise TypeError("Expected a NexPro function.")
 
@@ -87,6 +86,30 @@ def _list_find(items, function):
         if function(item):
             return item
     return None
+
+
+def _list_group_by(items, function):
+    _check_list_callback(items, function)
+    groups = {}
+    for item in list(items):
+        key = function(item)
+        groups.setdefault(key, []).append(item)
+    return groups
+
+
+def _list_sort_by(items, function, descending=False):
+    _check_list_callback(items, function)
+    if type(descending) is not bool:
+        raise TypeError("Descending order must be true or false.")
+    return sorted(items, key=function, reverse=descending)
+
+
+def _list_reduce(items, function, initial):
+    _check_list_callback(items, function)
+    result = initial
+    for item in list(items):
+        result = function(result, item)
+    return result
 
 
 def _read_index(sequence, index, allow_missing=False):
@@ -677,7 +700,8 @@ STANDARD_MODULES = {
         "starts_with": _text_starts_with, "ends_with": _text_ends_with,
     },
     "std/list": {"insert": _list_insert, "pop": _list_pop, "remove": _list_remove, "unique": _list_unique,
-                 "map": _list_map, "filter": _list_filter, "find": _list_find},
+                 "map": _list_map, "filter": _list_filter, "find": _list_find,
+                 "group_by": _list_group_by, "sort_by": _list_sort_by, "reduce": _list_reduce},
     "std/dict": {"has": _dict_has, "remove": _dict_remove, "merge": _dict_merge,
                  "values": _dict_values, "items": _dict_items},
     "std/math": {"abs": abs, "round": round, "sqrt": math.sqrt},

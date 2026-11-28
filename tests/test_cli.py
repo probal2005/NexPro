@@ -131,7 +131,7 @@ def test_literals_default_output_and_version(tmp_path):
     assert result.stdout == 'quoted "text"\n1.5\n'
     result = run("nexpro", "version", cwd=tmp_path)
     assert result.stdout == f"NexPro {version('nexpro')}\n"
-    assert version("nexpro") == "5.7.0"
+    assert version("nexpro") == "5.8.0"
 
 
 def test_compile_cannot_overwrite_source(tmp_path):
@@ -834,4 +834,36 @@ def test_typed_function_boundaries_in_both_execution_modes(tmp_path):
         assert outcome.returncode == 0, outcome.stderr
         assert outcome.stdout.splitlines() == [
             "6", "12", "function_parameter_type", "unit_price", "function_parameter_type", "function_return_type",
+        ]
+
+
+def test_list_aggregation_order_and_empty_inputs_in_both_execution_modes(tmp_path):
+    source = tmp_path / "aggregate.pa"
+    source.write_text(
+        'import "std/list" as lists\nimport "std/dict" as dict\nimport "std/json" as json\n'
+        'function group(row: list) -> string\n    return row[0]\nend\n'
+        'function quantity(row: list) -> integer\n    return row[1]\nend\n'
+        'function add(total: integer, row: list) -> integer\n    return total + row[1]\nend\n'
+        'rows = [["b", 4], ["a", 2], ["c", 4], ["b", 1]]\n'
+        'say json.stringify(dict.items(lists.group_by(rows, group)))\n'
+        'say json.stringify(lists.sort_by(rows, quantity))\n'
+        'say json.stringify(lists.sort_by(rows, quantity, true))\n'
+        'say json.stringify(rows)\n'
+        'say lists.reduce(rows, add, 10)\n'
+        'say json.stringify([lists.group_by([], group), lists.sort_by([], quantity), '
+        'lists.reduce([], add, 3), lists.find([], group)])\n',
+        encoding="utf-8",
+    )
+    compiled = run("nexpro", "compile", source, cwd=tmp_path)
+    assert compiled.returncode == 0, compiled.stderr
+    for args in (("nexpro", "run", source), (sys.executable, "-I", "-S", source.with_suffix(".py"))):
+        outcome = run(*args, cwd=tmp_path)
+        assert outcome.returncode == 0, outcome.stderr
+        assert [json.loads(line) for line in outcome.stdout.splitlines()] == [
+            [["b", [["b", 4], ["b", 1]]], ["a", [["a", 2]]], ["c", [["c", 4]]]],
+            [["b", 1], ["a", 2], ["b", 4], ["c", 4]],
+            [["b", 4], ["c", 4], ["a", 2], ["b", 1]],
+            [["b", 4], ["a", 2], ["c", 4], ["b", 1]],
+            21,
+            [{}, [], 3, None],
         ]
