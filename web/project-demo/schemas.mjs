@@ -7,6 +7,59 @@ const list = (label, itemName, item) => ({ type: 'list', label, itemName, item }
 const rows = (label, itemName, fields) => list(label, itemName, object(fields));
 
 export const schemas = {
+  'purchase-price-audit': object({
+    orders: multiline('Purchase orders CSV'), bills: multiline('Billed prices CSV'),
+  }),
+  'receivables-aging': object({
+    as_of: text('Review date (YYYY-MM-DD)'),
+    invoices: rows('Invoices', 'Invoice', {
+      id: text('Invoice ID'), due: text('Due date'), amount: text('Invoice amount'), paid: text('Amount paid'),
+    }),
+  }),
+  'subscription-proration': object({
+    start: text('Cycle start'), finish: text('Cycle end (exclusive)'), seat_day_rate: text('Rate per seat per day'),
+    seats: number('Starting seats', '1'),
+    changes: rows('Seat changes', 'Change', { date: text('Change date'), seats: number('New seat count', '1') }),
+  }),
+  'refund-ledger': rows('Ledger events', 'Event', {
+    id: text('Event ID'), order: text('Order ID'), kind: text('Kind (charge or refund)'), amount: text('Amount'),
+  }),
+  'shipment-rate-shopping': object({
+    zone: text('Destination zone'), grams: number('Parcel weight in grams', '1'),
+    rates: rows('Carrier rates', 'Rate', {
+      carrier: text('Carrier'), zone: text('Rate zone'), max_grams: number('Weight limit (grams)', '1'),
+      base: text('Base charge'), per_kg: text('Charge per kilogram'),
+    }),
+  }),
+  'credential-renewals': object({
+    as_of: text('Review date (YYYY-MM-DD)'), window: number('Renewal window in days', '1'),
+    credentials: rows('Credentials', 'Credential', {
+      id: text('Credential ID'), owner: text('Owner'), expires: text('Expiration date'),
+    }),
+  }),
+  'meter-billing': object({
+    previous: multiline('Previous readings CSV'), current: multiline('Current readings CSV'), tariff: text('Price per unit'),
+  }),
+  'lot-picking': object({
+    as_of: text('Picking date (YYYY-MM-DD)'),
+    lots: rows('Inventory lots', 'Lot', {
+      id: text('Lot ID'), sku: text('Lot SKU'), expires: text('Expiration date'), units: number('Available units', '1'),
+    }),
+    orders: rows('Orders', 'Order', { id: text('Order ID'), sku: text('Order SKU'), units: number('Requested units', '1') }),
+  }),
+  'milestone-payment': object({
+    as_of: text('Review date (YYYY-MM-DD)'),
+    milestones: rows('Contract milestones', 'Milestone', { id: text('Milestone ID'), due: text('Due date'), amount: text('Payment amount') }),
+    acceptances: rows('Approvals', 'Approval', {
+      id: text('Milestone ID'), date: text('Decision date'), decision: text('Decision (approved or pending)'),
+    }),
+  }),
+  'sales-tax-settlement': object({
+    rates: rows('Region rates', 'Rate', { region: text('Region'), rate: text('Rate as a decimal fraction') }),
+    sales: rows('Transactions', 'Transaction', {
+      id: text('Transaction ID'), region: text('Region'), amount: text('Taxable amount'), kind: text('Kind (sale or credit)'),
+    }),
+  }),
   'fulfillment-planner': object({
     inventory: rows('Inventory', 'Stock entry', {
       warehouse: text('Warehouse'), sku: text('SKU'), available: number('Available units', '1'),

@@ -1,0 +1,32 @@
+import "std/decimal" as money
+import "std/json" as json
+import "std/list" as lists
+import "std/record" as records
+
+record Quote(carrier: string, zone: string, max_grams: integer, base: string, per_kg: string)
+type Rates = list[Quote]
+record Shipment(zone: string, grams: integer, rates: Rates)
+
+function shop(data)
+    parcel = records.from_dict("Shipment", data)
+    assert parcel.grams > 0
+    eligible = [rate for rate in parcel.rates if rate.zone == parcel.zone and parcel.grams <= rate.max_grams]
+    candidates = []
+    issues = []
+    kilos = (parcel.grams + 999) // 1000
+    for rate in eligible
+        try
+            base = money.parse(rate.base)
+            per_kg = money.parse(rate.per_kg)
+            assert base >= 0 and per_kg >= 0
+            append(candidates, {"carrier": rate.carrier, "cost": money.round(base + per_kg * kilos, 2)})
+        catch (error)
+            append(issues, f"{rate.carrier}: {error['message']}")
+        end
+    end
+    ranked = lists.sort_by(candidates, |candidate| candidate["cost"])
+    quotes = [{"carrier": quote["carrier"], "cost": money.format(quote["cost"])} for quote in ranked]
+    return {"billable_kg": kilos, "best": quotes?[0], "quotes": quotes, "issues": issues}
+end
+
+say json.stringify(shop(json.parse(input())))

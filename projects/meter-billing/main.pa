@@ -1,0 +1,48 @@
+import "std/csv" as csv
+import "std/decimal" as money
+import "std/json" as json
+import "std/table" as table
+
+function bill(data)
+    before = csv.validate(data["previous"], {"meter": "text", "reading": "nonnegative_integer"})
+    after = csv.validate(data["current"], {"meter": "text", "reading": "nonnegative_integer"})
+    tariff = money.parse(data["tariff"])
+    assert tariff >= 0
+    issues = [f"Previous line {issue['line']}: {issue['message']}" for issue in before["issues"]]
+    for issue in after["issues"]
+        append(issues, f"Current line {issue['line']}: {issue['message']}")
+    end
+    if not before["complete"] or not after["complete"]
+        return {"file_error": "CSV input is incomplete.", "issues": issues}
+    end
+    flagged = {id: true for id in table.duplicates(before["rows"], "meter")}
+    for id in table.duplicates(after["rows"], "meter")
+        flagged[id] = true
+    end
+    for id in flagged
+        append(issues, f"{id}: Duplicate meter reading.")
+    end
+    previous = [row for row in before["rows"] if not (flagged?[row["meter"]] ?? false)]
+    current = [row for row in after["rows"] if not (flagged?[row["meter"]] ?? false)]
+    joined = table.join(previous, current, "meter")
+    invoices = []
+    units = 0
+    total = money.parse("0.00")
+    for [old, new] in joined["matches"]
+        id = old["meter"]
+        usage = new["reading"] - old["reading"]
+        if usage < 0
+            append(issues, f"{id}: Reading decreased.")
+        else
+            charge = money.round(tariff * usage, 2)
+            append(invoices, {"meter": id, "usage": usage, "charge": money.format(charge)})
+            units = units + usage
+            total = total + charge
+        end
+    end
+    return {"usage": units, "total": money.format(total), "charges": invoices,
+            "missing_current": [row["meter"] for row in joined["left_only"]],
+            "missing_previous": [row["meter"] for row in joined["right_only"]], "issues": issues}
+end
+
+say json.stringify(bill(json.parse(input())))

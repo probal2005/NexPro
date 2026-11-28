@@ -1,6 +1,16 @@
 const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 });
 
 const metrics = {
+  'purchase-price-audit': [['Net variance', 'total_variance'], ['Price differences', 'differences'], ['Review issues', 'issues', 'warn']],
+  'receivables-aging': [['Current balance', 'balances.current'], ['Overdue 1–30 days', 'balances.overdue', 'warn'], ['Overdue 31+ days', 'balances.over_30', 'warn']],
+  'subscription-proration': [['Cycle charge', 'seat_charge'], ['Billing periods', 'segments']],
+  'refund-ledger': [['Posted events', 'posted', 'good'], ['Review issues', 'issues', 'warn']],
+  'shipment-rate-shopping': [['Best carrier', 'best.carrier', 'good'], ['Best price', 'best.cost'], ['Eligible quotes', 'quotes']],
+  'credential-renewals': [['Expired', 'expired', 'warn'], ['Renew soon', 'renew', 'warn'], ['Current', 'current_count', 'good']],
+  'meter-billing': [['Billed units', 'usage'], ['Total charge', 'total'], ['Review issues', 'issues', 'warn']],
+  'lot-picking': [['Stock picks', 'allocations', 'good'], ['Short orders', 'shortages', 'warn'], ['Expired lots', 'expired', 'warn']],
+  'milestone-payment': [['Ready to pay', 'payable'], ['Approved milestones', 'ready', 'good'], ['Held milestones', 'held', 'warn']],
+  'sales-tax-settlement': [['Net tax', 'tax_total'], ['Review issues', 'issues', 'warn']],
   'batch-quality': [['Released', 'released', 'good'], ['Held', 'held', 'warn'], ['Row issues', 'row_issues', 'warn']],
   'booking-optimizer': [['Booking value', 'value_cents'], ['Accepted bookings', 'accepted', 'good'], ['Requests', 'requests']],
   'contact-cleaner': [['Clean contacts', 'contacts', 'good'], ['Duplicates', 'duplicates', 'warn'], ['Incomplete', 'incomplete', 'warn']],

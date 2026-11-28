@@ -1,0 +1,41 @@
+import "std/date" as dates
+import "std/json" as json
+import "std/list" as lists
+import "std/record" as records
+import "std/table" as table
+
+record Credential(id: string, owner: string, expires: string)
+type Credentials = list[Credential]
+record Review(as_of: string, window: integer, credentials: Credentials)
+
+function renewal(data)
+    review = records.from_dict("Review", data)
+    as_of = dates.parse(review.as_of)
+    assert review.window >= 0
+    blocked = {id: true for id in table.duplicates(review.credentials, "id")}
+    rows = []
+    issues = []
+    for credential in review.credentials
+        try
+            if blocked?[credential.id] ?? false
+                throw "duplicate_credential", "Credential ID is duplicated."
+            end
+            days = dates.days_between(as_of, dates.parse(credential.expires))
+            status = "current"
+            if days < 0
+                status = "expired"
+            elif days <= review.window
+                status = "renew"
+            end
+            append(rows, {"id": credential.id, "owner": credential.owner, "days_remaining": days, "status": status})
+        catch (error)
+            append(issues, {"id": credential.id, "message": error["message"]})
+        end
+    end
+    ordered = lists.sort_by(rows, |row| row["days_remaining"])
+    return {"expired": [row for row in ordered if row["status"] == "expired"],
+            "renew": [row for row in ordered if row["status"] == "renew"],
+            "current_count": len([row for row in ordered if row["status"] == "current"]), "issues": issues}
+end
+
+say json.stringify(renewal(json.parse(input())))

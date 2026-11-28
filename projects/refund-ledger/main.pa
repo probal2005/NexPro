@@ -1,0 +1,63 @@
+import "std/decimal" as money
+import "std/json" as json
+import "std/record" as records
+
+record Charge(id: string, order: string, amount: string)
+record Refund(id: string, order: string, amount: string)
+type Event = Charge | Refund
+
+function post(event: Event, balances: dictionary, posted: list, issues: list)
+    try
+        amount = money.parse(event.amount)
+        assert amount > 0
+        balance = balances?[event.order] ?? money.parse("0.00")
+        match event
+            case is Charge
+                balances[event.order] = balance + amount
+            case is Refund
+                if amount > balance
+                    throw "excess_refund", "Refund exceeds the remaining balance."
+                end
+                balances[event.order] = balance - amount
+        end
+        append(posted, event.id)
+    catch (error)
+        append(issues, {"id": event.id, "code": error["code"]})
+    end
+end
+
+function reconcile(rows)
+    balances = {}
+    posted = []
+    issues = []
+    seen = {}
+    for row in rows
+        id = "(missing)"
+        try
+            supplied = row?["id"]
+            if type_of(supplied) != "string" or supplied == ""
+                throw "invalid_event_id", "Event ID must be non-empty text."
+            end
+            id = supplied
+            if seen?[id] ?? false
+                throw "duplicate_event", "Event ID already seen."
+            end
+            payload = {"id": id, "order": row["order"], "amount": row["amount"]}
+            match row["kind"]
+                case value "charge"
+                    event = records.from_dict("Charge", payload)
+                case value "refund"
+                    event = records.from_dict("Refund", payload)
+                else
+                    throw "invalid_kind", "Use charge or refund."
+            end
+            seen[id] = true
+            post(event, balances, posted, issues)
+        catch (error)
+            append(issues, {"id": id, "code": error["code"]})
+        end
+    end
+    return {"posted": posted, "balances": {order: money.format(balances[order]) for order in balances}, "issues": issues}
+end
+
+say json.stringify(reconcile(json.parse(input())))

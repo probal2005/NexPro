@@ -1,0 +1,53 @@
+import "std/date" as dates
+import "std/json" as json
+import "std/list" as lists
+import "std/record" as records
+import "std/table" as table
+
+record Lot(id: string, sku: string, expires: string, units: integer)
+record Order(id: string, sku: string, units: integer)
+type Lots = list[Lot]
+type Orders = list[Order]
+record Plan(as_of: string, lots: Lots, orders: Orders)
+
+function picking(data)
+    plan = records.from_dict("Plan", data)
+    today = dates.parse(plan.as_of)
+    assert len(table.duplicates(plan.lots, "id")) == 0 and len(table.duplicates(plan.orders, "id")) == 0
+    usable = []
+    expired = []
+    for lot in plan.lots
+        assert lot.units >= 0
+        if dates.parse(lot.expires) < today
+            append(expired, lot.id)
+        else
+            append(usable, lot)
+        end
+    end
+    ordered = lists.sort_by(usable, |lot| lot.expires)
+    groups = lists.group_by(ordered, |lot| lot.sku)
+    remaining = {lot.id: lot.units for lot in usable}
+    allocations = []
+    shortages = []
+    for order in plan.orders
+        assert order.units > 0
+        needed = order.units
+        for lot in groups?[order.sku] ?? []
+            if needed == 0
+                break
+            end
+            picked = min([remaining[lot.id], needed])
+            if picked > 0
+                append(allocations, {"order": order.id, "lot": lot.id, "units": picked})
+                remaining[lot.id] = remaining[lot.id] - picked
+                needed = needed - picked
+            end
+        end
+        if needed > 0
+            append(shortages, {"order": order.id, "missing": needed})
+        end
+    end
+    return {"allocations": allocations, "shortages": shortages, "expired": expired, "remaining": remaining}
+end
+
+say json.stringify(picking(json.parse(input())))

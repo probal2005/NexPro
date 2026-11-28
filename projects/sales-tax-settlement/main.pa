@@ -1,0 +1,50 @@
+import "std/decimal" as money
+import "std/dict" as dict
+import "std/json" as json
+import "std/record" as records
+import "std/table" as table
+
+record Rate(region: string, rate: string)
+record Sale(id: string, region: string, amount: string, kind: string)
+type Rates = list[Rate]
+type Sales = list[Sale]
+record Register(rates: Rates, sales: Sales)
+
+function settle(data)
+    register = records.from_dict("Register", data)
+    assert len(table.duplicates(register.rates, "region")) == 0
+    assert len(table.duplicates(register.sales, "id")) == 0
+    rates = {rule.region: money.parse(rule.rate) for rule in register.rates}
+    totals = {}
+    issues = []
+    for sale in register.sales
+        try
+            rate = rates?[sale.region]
+            if type_of(rate) == "null"
+                throw "unknown_region", "No tax rate for region."
+            end
+            amount = money.parse(sale.amount)
+            assert amount >= 0 and rate >= 0 and rate <= 1
+            match sale.kind
+                case value "sale"
+                    tax = money.round(amount * rate, 2, "half_up")
+                case value "credit"
+                    tax = -money.round(amount * rate, 2, "half_up")
+                else
+                    throw "invalid_kind", "Use sale or credit."
+            end
+            subtotal = totals?[sale.region] ?? money.parse("0.00")
+            totals[sale.region] = subtotal + tax
+        catch (error)
+            append(issues, {"id": sale.id, "code": error["code"]})
+        end
+    end
+    grand = money.parse("0.00")
+    for value in dict.values(totals)
+        grand = grand + value
+    end
+    return {"tax_total": money.format(grand), "regions": {key: money.format(value) for [key, value] in dict.items(totals)},
+            "issues": issues}
+end
+
+say json.stringify(settle(json.parse(input())))

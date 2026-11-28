@@ -34,6 +34,21 @@ These projects use recent language features. Select a live form to try any of th
 | [Production Batch Quality Review](batch-quality/) | Classifies CSV production batches against a maximum rejection rate. | [Open](https://nexpro-playground.vercel.app/projects/batch-quality/) |
 | [Principal Repayment Ledger](loan-repayment/) | Applies principal payments in order and keeps the balance consistent when a payment fails. | [Open](https://nexpro-playground.vercel.app/projects/loan-repayment/) |
 
+## Advanced projects using NexPro 6.0
+
+| Project | What it does | Live demo |
+| --- | --- | --- |
+| [Purchase Price Audit](purchase-price-audit/) | Compare ordered prices against billed prices and flag unmatched or duplicate SKUs. | [Open](https://nexpro-playground.vercel.app/projects/purchase-price-audit/) |
+| [Receivables Aging](receivables-aging/) | Bucket unpaid invoice balances by days past due and flag unreadable amounts or dates. | [Open](https://nexpro-playground.vercel.app/projects/receivables-aging/) |
+| [Subscription Proration](subscription-proration/) | Calculate daily seat charges across mid-cycle seat changes. | [Open](https://nexpro-playground.vercel.app/projects/subscription-proration/) |
+| [Refund Ledger](refund-ledger/) | Apply charges and refunds in order while rejecting excessive refunds and duplicate events. | [Open](https://nexpro-playground.vercel.app/projects/refund-ledger/) |
+| [Shipment Rate Shopping](shipment-rate-shopping/) | Compare eligible parcel quotes and rank carriers by rounded cost. | [Open](https://nexpro-playground.vercel.app/projects/shipment-rate-shopping/) |
+| [Credential Renewals](credential-renewals/) | Sort expired and upcoming credentials and flag duplicate IDs. | [Open](https://nexpro-playground.vercel.app/projects/credential-renewals/) |
+| [Meter Billing](meter-billing/) | Join consecutive meter readings, compute exact charges, and flag gaps or resets. | [Open](https://nexpro-playground.vercel.app/projects/meter-billing/) |
+| [Expiry-First Lot Picking](lot-picking/) | Allocate orders from the earliest valid lot and report shortages and expired stock. | [Open](https://nexpro-playground.vercel.app/projects/lot-picking/) |
+| [Milestone Payment Review](milestone-payment/) | Match contract milestones with approvals and total the amounts ready to pay. | [Open](https://nexpro-playground.vercel.app/projects/milestone-payment/) |
+| [Sales Tax Settlement](sales-tax-settlement/) | Calculate per-region tax for sales and credits with explicit rounding. | [Open](https://nexpro-playground.vercel.app/projects/sales-tax-settlement/) |
+
 ## Advanced projects
 
 [Inventory Reconciliation](inventory-reconciliation/) compares two stock CSVs and gives row-level feedback. [Open the live CSV tool](https://nexpro-playground.vercel.app/tool.html?example=inventory-reconciliation).

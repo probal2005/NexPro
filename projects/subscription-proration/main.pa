@@ -1,0 +1,51 @@
+import "std/date" as dates
+import "std/decimal" as money
+import "std/json" as json
+import "std/list" as lists
+import "std/record" as records
+
+record Change(date: string, seats: integer)
+type Changes = list[Change]
+record Cycle(start: string, finish: string, seat_day_rate: string, seats: integer, changes: Changes)
+
+function charge(data)
+    cycle = records.from_dict("Cycle", data)
+    start = dates.parse(cycle.start)
+    finish = dates.parse(cycle.finish)
+    rate = money.parse(cycle.seat_day_rate)
+    assert start < finish and rate >= 0 and cycle.seats >= 0
+    boundaries = lists.sort_by(cycle.changes, |change| change.date)
+    cursor = start
+    seats = cycle.seats
+    segments = []
+    total = money.parse("0.00")
+    previous_change = null
+    for change in boundaries
+        when = dates.parse(change.date)
+        if when < cursor or when >= finish or change.seats < 0
+            throw "invalid_change", f"Invalid seat change on {change.date}"
+        end
+        if when == previous_change
+            throw "duplicate_change", f"Duplicate seat change on {change.date}"
+        end
+        if when > cursor
+            segment = make_segment(cursor, when, seats, rate)
+            total = total + money.parse(segment["charge"])
+            append(segments, segment)
+        end
+        previous_change = when
+        cursor = when
+        seats = change.seats
+    end
+    last = make_segment(cursor, finish, seats, rate)
+    append(segments, last)
+    return {"seat_charge": money.format(total + money.parse(last["charge"])), "segments": segments}
+end
+
+function make_segment(start: date, finish: date, seats: integer, rate: decimal) -> dictionary
+    days = dates.days_between(start, finish)
+    return {"start": f"{start}", "end": f"{finish}", "days": days, "seats": seats,
+            "charge": money.format(rate * seats * days)}
+end
+
+say json.stringify(charge(json.parse(input())))

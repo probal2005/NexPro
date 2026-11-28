@@ -1,0 +1,48 @@
+import "std/csv" as csv
+import "std/decimal" as money
+import "std/json" as json
+import "std/table" as table
+
+function audit(data)
+    orders = csv.validate(data["orders"], {"sku": "text", "quantity": "nonnegative_integer", "unit_price": "text"})
+    bills = csv.validate(data["bills"], {"sku": "text", "unit_price": "text"})
+    issues = lists_for(orders["issues"], "Order")
+    for issue in lists_for(bills["issues"], "Bill")
+        append(issues, issue)
+    end
+    if not orders["complete"] or not bills["complete"]
+        return {"file_error": "CSV input is incomplete.", "issues": issues}
+    end
+    duplicates = table.duplicates(bills["rows"], "sku")
+    invalid = {sku: true for sku in duplicates}
+    for sku in duplicates
+        append(issues, f"Duplicate bill SKU {sku}")
+    end
+    candidates = [row for row in bills["rows"] if not (invalid?[row["sku"]] ?? false)]
+    joined = table.join(orders["rows"], candidates, "sku")
+    differences = []
+    total = money.parse("0.00")
+    for [order, bill] in joined["matches"]
+        sku = order["sku"]
+        try
+            expected = money.parse(order["unit_price"])
+            actual = money.parse(bill["unit_price"])
+            assert expected >= 0 and actual >= 0
+            delta = (actual - expected) * order["quantity"]
+            if delta != 0
+                append(differences, {"sku": sku, "difference": money.format(delta)})
+                total = total + delta
+            end
+        catch (error)
+            append(issues, f"{sku}: {error['message']}")
+        end
+    end
+    return {"total_variance": money.format(total), "differences": differences,
+            "unmatched": [row["sku"] for row in joined["left_only"]], "issues": issues}
+end
+
+function lists_for(issues, label)
+    return [f"{label} line {issue['line']}: {issue['message']}" for issue in issues]
+end
+
+say json.stringify(audit(json.parse(input())))

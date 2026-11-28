@@ -1,0 +1,46 @@
+import "std/date" as dates
+import "std/decimal" as money
+import "std/json" as json
+import "std/record" as records
+import "std/table" as table
+
+record Milestone(id: string, due: string, amount: string)
+record Acceptance(id: string, date: string, decision: string)
+type Milestones = list[Milestone]
+type Acceptances = list[Acceptance]
+record Contract(as_of: string, milestones: Milestones, acceptances: Acceptances)
+
+function review(data)
+    contract = records.from_dict("Contract", data)
+    as_of = dates.parse(contract.as_of)
+    assert len(table.duplicates(contract.milestones, "id")) == 0
+    repeated = {id: true for id in table.duplicates(contract.acceptances, "id")}
+    candidates = [item for item in contract.acceptances if not (repeated?[item.id] ?? false)]
+    joined = table.join(contract.milestones, candidates, "id")
+    ready = []
+    held = []
+    total = money.parse("0.00")
+    for [milestone, acceptance] in joined["matches"]
+        amount = money.parse(milestone.amount)
+        assert amount >= 0
+        accepted = dates.parse(acceptance.date)
+        due = dates.parse(milestone.due)
+        if acceptance.decision == "approved" and accepted <= as_of
+            total = total + amount
+            append(ready, {"id": milestone.id, "late_days": max([0, dates.days_between(due, accepted)])})
+        else
+            append(held, {"id": milestone.id, "reason": "Awaiting valid approval"})
+        end
+    end
+    for item in joined["left_only"]
+        reason = "Approval missing"
+        if repeated?[item.id] ?? false
+            reason = "Duplicate approvals"
+        end
+        append(held, {"id": item.id, "reason": reason})
+    end
+    return {"payable": money.format(total), "ready": ready, "held": held,
+            "unknown": [entry.id for entry in joined["right_only"]]}
+end
+
+say json.stringify(review(json.parse(input())))

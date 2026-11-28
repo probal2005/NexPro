@@ -19,7 +19,7 @@ your first `.pa` program to a shareable CSV inventory tool.
 
 ## Built with NexPro
 
-Explore [25 runnable NexPro projects](projects/README.md), including group
+Explore [35 runnable NexPro projects](projects/README.md), including group
 expense settlement, student report cards, and tournament standings. Each
 project includes its `.pa` source, a sample input, and the expected output.
 Every project has an editable live form in the Playground.
@@ -44,6 +44,8 @@ for a link to the source and attached modules in the playground.
 
 [Try the Inventory Reorder tool](https://nexpro-playground.vercel.app/tool.html?example=inventory) ·
 [Browser tool guide](docs/HELP.md#build-a-browser-tool-with-nexpro)
+
+Try ten [advanced projects using NexPro 6.0](projects/README.md#advanced-projects-using-nexpro-60), including meter billing, lot picking, and sales tax settlement.
 
 ## Supplier reconciliation
 

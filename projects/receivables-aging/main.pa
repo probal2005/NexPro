@@ -1,0 +1,43 @@
+import "std/date" as dates
+import "std/decimal" as money
+import "std/dict" as dict
+import "std/json" as json
+import "std/record" as records
+
+type InvoiceBatch = list[Invoice]
+record Invoice(id: string, due: string, amount: string, paid: string)
+record Portfolio(as_of: string, invoices: InvoiceBatch)
+
+function aging(data)
+    portfolio = records.from_dict("Portfolio", data)
+    as_of = dates.parse(portfolio.as_of)
+    totals = {"current": money.parse("0.00"), "overdue": money.parse("0.00"), "over_30": money.parse("0.00")}
+    open = []
+    issues = []
+    for invoice in portfolio.invoices
+        try
+            original = money.parse(invoice.amount)
+            paid = money.parse(invoice.paid)
+            assert original >= 0 and paid >= 0 and paid <= original
+            balance = original - paid
+            days = dates.days_between(dates.parse(invoice.due), as_of)
+            bucket = "current"
+            if days > 30
+                bucket = "over_30"
+            elif days > 0
+                bucket = "overdue"
+            end
+            if balance > 0
+                totals[bucket] = totals[bucket] + balance
+                append(open, {"id": invoice.id, "bucket": bucket, "days_past_due": max([0, days]),
+                              "balance": money.format(balance)})
+            end
+        catch (error)
+            append(issues, f"{invoice.id}: {error['message']}")
+        end
+    end
+    return {"balances": {bucket: money.format(amount) for [bucket, amount] in dict.items(totals)},
+            "open": open, "issues": issues}
+end
+
+say json.stringify(aging(json.parse(input())))
