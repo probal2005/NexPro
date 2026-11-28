@@ -197,6 +197,12 @@ class Logical(Expression):
         self.right = right
 
 
+class Coalesce(Expression):
+    def __init__(self, left, right):
+        self.left = left
+        self.right = right
+
+
 class Continue(Statement):
     pass
 

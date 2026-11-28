@@ -5,7 +5,7 @@ from inspect import getsource
 from nexpro import data_builtins, standard
 from nexpro.ast import (
     Member, Module, Slice, Assert, Assign, Binary, Boolean, Call, Function, If, Null, Number, Record, Return, Say, String,
-    Unary, Variable, While, Index, ListLiteral, For, Break, Continue, Logical, Dictionary, SetItem, Try, Throw,
+    Unary, Variable, While, Index, ListLiteral, For, Break, Continue, Logical, Coalesce, Dictionary, SetItem, Try, Throw,
 )
 from nexpro.errors import EXECUTION_ERRORS
 _ERROR_TYPES = ", ".join(error.__name__ for error in EXECUTION_ERRORS)
@@ -137,10 +137,6 @@ def _load_module(path, factory):
     return _module_cache[path]
 
 
-def _index(sequence, index):
-    return sequence[index]
-
-
 def _set_item(sequence, index, value):
     sequence[index] = value
 
@@ -170,7 +166,7 @@ class GeneratedCode(list):
         self[line] = f"_source_map = {self.locations!r}"
 
 
-def _expression(node, lines, indent):
+def _expression(node, lines, indent, allow_missing=False):
     if isinstance(node, Null):
         return "None"
     if isinstance(node, (String, Number, Boolean)):
@@ -178,6 +174,15 @@ def _expression(node, lines, indent):
         if isinstance(node, Number) and node.value == float("inf"):
             return "float('inf')"
         return repr(node.value)
+    if isinstance(node, Coalesce):
+        left = _expression(node.left, lines, indent, allow_missing=True)
+        temporary = f"_value_{len(lines)}"
+        lines.append(f"{indent}{temporary} = {left}")
+        lines.append(f"{indent}if {temporary} is None:")
+        inner = indent + "    "
+        right = _expression(node.right, lines, inner)
+        lines.emit(f"{inner}{temporary} = {right}", node)
+        return temporary
     if isinstance(node, Logical):
         left = _expression(node.left, lines, indent)
         temporary = f"_value_{len(lines)}"
@@ -225,7 +230,7 @@ def _expression(node, lines, indent):
     elif isinstance(node, Index):
         sequence = _expression(node.sequence, lines, indent)
         index = _expression(node.index, lines, indent)
-        value = f"_index({sequence}, {index})"
+        value = f"_read_index({sequence}, {index}, {allow_missing})"
     elif isinstance(node, Call):
         arguments = [_expression(argument, lines, indent) for argument in node.arguments]
         named = [f"{name!r}: {_expression(argument, lines, indent)}" for name, argument in node.named_arguments]

@@ -34,6 +34,7 @@ from nexpro.ast import (
     Break,
     Continue,
     Logical,
+    Coalesce,
     Dictionary,
     SetItem,
 )
@@ -42,7 +43,7 @@ from nexpro.data_builtins import DATA_BUILTINS, _argument_scope, _call_builtin, 
 from nexpro.errors import EXECUTION_ERRORS
 from nexpro.errors import RuntimeError as NexProRuntimeError
 from nexpro.runtime import Runtime
-from nexpro.standard import STANDARD_MODULES, _FunctionValue, _Record, _check_record_rule, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
+from nexpro.standard import STANDARD_MODULES, _FunctionValue, _Record, _read_index, _check_record_rule, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
 
 
 BINARY_OPERATORS = {
@@ -195,9 +196,11 @@ class Interpreter:
                            for item in (node.start, node.stop, node.step)))
 
         elif isinstance(node, Index):
-            sequence = self.visit(node.sequence)
-            index = self.visit(node.index)
-            return sequence[index]
+            return self.visit_index(node)
+
+        elif isinstance(node, Coalesce):
+            left = self.visit_index(node.left, allow_missing=True) if isinstance(node.left, Index) else self.visit(node.left)
+            return self.visit(node.right) if left is None else left
 
         elif isinstance(node, Assert):
             if not self.visit(node.condition):
@@ -317,6 +320,11 @@ class Interpreter:
         )
 
     # ---------------------------------
+
+    def visit_index(self, node, allow_missing=False):
+        sequence = self.visit(node.sequence)
+        index = self.visit(node.index)
+        return _read_index(sequence, index, allow_missing)
 
     def visit_variable(self, node):
 

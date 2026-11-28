@@ -12,6 +12,7 @@ from nexpro.tokens import (
     STRING,
     NUMBER,
     ASSIGN,
+    COALESCE,
     SAY,
     PLUS,
     MINUS,
@@ -85,6 +86,7 @@ from nexpro.ast import (
     Break,
     Continue,
     Logical,
+    Coalesce,
     Dictionary,
     SetItem,
 )
@@ -259,7 +261,12 @@ class Parser:
     # ==========================================================
 
     def expression(self):
-        return self.logical_or()
+        left = self.logical_or()
+        while self.check(COALESCE):
+            token = self.current
+            self.advance()
+            left = self.locate(Coalesce(left, self.logical_or()), token)
+        return left
 
     def logical_or(self):
         node = self.logical_and()

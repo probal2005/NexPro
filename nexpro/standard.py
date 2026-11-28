@@ -89,6 +89,12 @@ def _list_find(items, function):
     return None
 
 
+def _read_index(sequence, index, allow_missing=False):
+    if allow_missing and type(sequence) is dict:
+        return sequence.get(index)
+    return sequence[index]
+
+
 def _dict_values(mapping):
     if not isinstance(mapping, dict):
         raise TypeError("Expected a dictionary.")

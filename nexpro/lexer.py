@@ -23,6 +23,7 @@ from nexpro.tokens import (
     NOT,
     KEYWORDS,
     ASSIGN,
+    COALESCE,
 
 PLUS,
 MINUS,
@@ -289,7 +290,7 @@ class Lexer:
 
             # Operators & Symbols
 
-            if self.current in "=!<>+-*/%(){}[],.:;":
+            if self.current in "=!<>+-*/%(){}[],.:;?":
 
                 tokens.append(
                 self.operator()
@@ -371,6 +372,13 @@ class Lexer:
         column = self.column
 
         ch = self.current
+
+        if ch == "?":
+            if self.peek() != "?":
+                self.error("Expected '??'")
+            self.advance()
+            self.advance()
+            return Token(COALESCE, "??", line, column)
 
         # = ==
         if ch == "=":
@@ -551,7 +559,7 @@ class Lexer:
             return self.string()
 
         # Operators
-        if self.current in "=!<>+-*/%(){}[],.:;":
+        if self.current in "=!<>+-*/%(){}[],.:;?":
             return self.operator()
 
         self.error(
