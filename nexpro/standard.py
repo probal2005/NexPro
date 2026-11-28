@@ -50,6 +50,57 @@ def _type_of(value):
     return _TYPE_NAMES.get(kind, getattr(kind, "_nexpro_type", kind.__name__))
 
 
+class _FunctionValue:
+    _nexpro_type = "function"
+
+    def __init__(self, name, invoke):
+        self.name = name
+        self.invoke = invoke
+
+    def __call__(self, *arguments):
+        return self.invoke(arguments, {})
+
+    def __repr__(self):
+        return f"<function {self.name}>"
+
+
+def _check_list_callback(items, function):
+    if not isinstance(items, list):
+        raise TypeError("Expected a list.")
+    if not isinstance(function, _FunctionValue):
+        raise TypeError("Expected a NexPro function.")
+
+
+def _list_map(items, function):
+    _check_list_callback(items, function)
+    return [function(item) for item in list(items)]
+
+
+def _list_filter(items, function):
+    _check_list_callback(items, function)
+    return [item for item in list(items) if function(item)]
+
+
+def _list_find(items, function):
+    _check_list_callback(items, function)
+    for item in list(items):
+        if function(item):
+            return item
+    return None
+
+
+def _dict_values(mapping):
+    if not isinstance(mapping, dict):
+        raise TypeError("Expected a dictionary.")
+    return list(mapping.values())
+
+
+def _dict_items(mapping):
+    if not isinstance(mapping, dict):
+        raise TypeError("Expected a dictionary.")
+    return [[key, value] for key, value in mapping.items()]
+
+
 class _Record(dict):
     _nexpro_type = "record"
 
@@ -600,8 +651,10 @@ STANDARD_MODULES = {
         "replace": _text_replace, "find": _text_find, "contains": _text_contains,
         "starts_with": _text_starts_with, "ends_with": _text_ends_with,
     },
-    "std/list": {"insert": _list_insert, "pop": _list_pop, "remove": _list_remove, "unique": _list_unique},
-    "std/dict": {"has": _dict_has, "remove": _dict_remove, "merge": _dict_merge},
+    "std/list": {"insert": _list_insert, "pop": _list_pop, "remove": _list_remove, "unique": _list_unique,
+                 "map": _list_map, "filter": _list_filter, "find": _list_find},
+    "std/dict": {"has": _dict_has, "remove": _dict_remove, "merge": _dict_merge,
+                 "values": _dict_values, "items": _dict_items},
     "std/math": {"abs": abs, "round": round, "sqrt": math.sqrt},
     "std/csv": {"parse": _csv_parse, "stringify": _csv_stringify, "validate": _csv_validate},
     "std/json": {"parse": _json_parse, "stringify": _json_stringify},

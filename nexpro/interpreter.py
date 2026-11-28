@@ -42,7 +42,7 @@ from nexpro.data_builtins import DATA_BUILTINS, _argument_scope, _call_builtin, 
 from nexpro.errors import EXECUTION_ERRORS
 from nexpro.errors import RuntimeError as NexProRuntimeError
 from nexpro.runtime import Runtime
-from nexpro.standard import STANDARD_MODULES, _Record, _check_record_rule, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
+from nexpro.standard import STANDARD_MODULES, _FunctionValue, _Record, _check_record_rule, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
 
 
 BINARY_OPERATORS = {
@@ -145,6 +145,11 @@ class Interpreter:
             sequence = node.sequence
             if isinstance(sequence, Variable) and sequence.name in self.aliases:
                 module = self.aliases[sequence.name]
+                if module.exports is None and module.globals.exists(node.name):
+                    return module.globals.get(node.name)
+                if isinstance(module.visible_function(node.name), Function):
+                    return _FunctionValue(node.name, lambda args, named:
+                                          self.call_module_function(module, node.name, args, named, node))
                 if module.exports is not None:
                     raise NexProRuntimeError(f"Module has no exported value '{node.name}'")
                 return module.globals.get(node.name)
@@ -317,6 +322,10 @@ class Interpreter:
 
         if self.runtime.exists(node.name):
             return self.runtime.get(node.name)
+        if self.globals.exists(node.name):
+            return self.globals.get(node.name)
+        if node.name in self.functions:
+            return _FunctionValue(node.name, lambda args, named: self.call_function(node.name, args, named, node))
         return self.globals.get(node.name)
 
     # ---------------------------------
@@ -369,6 +378,10 @@ class Interpreter:
                     node.name, lambda *args: _record_from_dict(invoke, *args), arguments, named,
                 )
             return self.call_module_function(module, node.name, arguments, named, node)
+        if node.name not in self.functions and node.name not in self.builtins:
+            value = self.runtime.variables.get(node.name, self.globals.variables.get(node.name))
+            if isinstance(value, _FunctionValue):
+                return value.invoke(arguments, named)
         return self.call_function(node.name, arguments, named, node)
 
     def resolve_record(self, alias, name):

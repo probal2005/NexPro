@@ -44,19 +44,29 @@ def _caught_record(error):
     )
 
 
-def _get(scope, global_scope, name):
+def _get(scope, global_scope, name, functions=None):
     if name in scope:
         return scope[name]
     if name in global_scope:
         return global_scope[name]
+    if functions is not None and name in functions:
+        return _function_value(functions, name)
     raise ValueError(f"Undefined variable '{name}'")
 
 
-def _call(functions, aliases, namespace, name, arguments, named):
+def _function_value(functions, name):
+    return _FunctionValue(name, lambda arguments, named: _invoke(functions[name], name, arguments, named))
+
+
+def _call(scope, globals_, functions, aliases, namespace, name, arguments, named):
     target = functions if namespace is None else _module(aliases, namespace)[1]
     if name not in target:
         if namespace is None and name in _builtins:
             return _call_builtin(name, _builtins[name], arguments, named)
+        if namespace is None:
+            value = scope.get(name, globals_.get(name))
+            if isinstance(value, _FunctionValue):
+                return value.invoke(arguments, named)
         raise ValueError(f"Undefined function '{name}'")
     entry = target[name]
     if entry is _record_from_dict:
@@ -98,7 +108,11 @@ def _convert_nested_record(functions, aliases, field, annotation, values):
 
 def _named_member(scope, globals_, aliases, owner, field):
     if owner in aliases:
-        values = aliases[owner][0]
+        values, functions = aliases[owner]
+        if values is not None and field in values:
+            return values[field]
+        if isinstance(functions.get(field), tuple):
+            return _function_value(functions, field)
         if values is None:
             raise ValueError(f"Module has no exported value '{field}'")
         return _get({}, values, field)
@@ -183,7 +197,7 @@ def _expression(node, lines, indent):
             lines.emit(f"{indent}{temporary}[{index}] = {item}", node)
         return temporary
     if isinstance(node, Variable):
-        value = f"_get(_scope, _globals, {node.name!r})"
+        value = f"_get(_scope, _globals, {node.name!r}, _functions)"
     elif isinstance(node, Member):
         if isinstance(node.sequence, Variable):
             value = f"_named_member(_scope, _globals, _aliases, {node.sequence.name!r}, {node.name!r})"
@@ -216,7 +230,7 @@ def _expression(node, lines, indent):
         arguments = [_expression(argument, lines, indent) for argument in node.arguments]
         named = [f"{name!r}: {_expression(argument, lines, indent)}" for name, argument in node.named_arguments]
         value = (
-            f"_call(_functions, _aliases, {node.namespace!r}, {node.name!r}, "
+            f"_call(_scope, _globals, _functions, _aliases, {node.namespace!r}, {node.name!r}, "
             f"[{', '.join(arguments)}], {{{', '.join(named)}}})"
         )
     else:

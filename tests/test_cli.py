@@ -131,7 +131,7 @@ def test_literals_default_output_and_version(tmp_path):
     assert result.stdout == 'quoted "text"\n1.5\n'
     result = run("nexpro", "version", cwd=tmp_path)
     assert result.stdout == f"NexPro {version('nexpro')}\n"
-    assert version("nexpro") == "5.4.0"
+    assert version("nexpro") == "5.5.0"
 
 
 def test_compile_cannot_overwrite_source(tmp_path):
@@ -752,3 +752,34 @@ def test_local_package_versions_are_checked_on_every_dependency_edge(tmp_path):
     (package / "nexpro.toml").write_text('[project]\nentry = "main.pa"\n', encoding="utf-8")
     conflict = run("nexpro", "bundle", cwd=app)
     assert conflict.returncode == 1 and "unversioned package" in conflict.stderr
+
+
+def test_csv_collection_callbacks_in_both_execution_modes(tmp_path):
+    source = tmp_path / "main.pa"
+    source.write_text(
+        'import "rules.pa" as rules\nimport "std/list" as lists\nimport "std/dict" as dict\n'
+        'import "std/csv" as csv\nimport "std/json" as json\n'
+        'function apply(operation, row)\n    return operation(row)\nend\n'
+        'rows = csv.validate("sku,quantity\\nA,2\\nB,-1\\nC,0\\nD,4\\n",'
+        ' {"sku": "text", "quantity": "nonnegative_integer"})["rows"]\n'
+        'kept = lists.filter(rows, rules.in_stock)\n'
+        'say json.stringify(lists.map(kept, rules.sku))\n'
+        'say json.stringify(lists.find(rows, rules.in_stock))\n'
+        'say json.stringify(apply(rules.sku, rows[0]))\n'
+        'say json.stringify(dict.values({"a": 1, "b": 2}))\n'
+        'say json.stringify(dict.items({"a": 1, "b": 2}))\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "rules.pa").write_text(
+        'export in_stock, sku\nfunction in_stock(row)\n    return row["quantity"] > 0\nend\n'
+        'function sku(row)\n    return row["sku"]\nend\n',
+        encoding="utf-8",
+    )
+    compiled = run("nexpro", "compile", source, cwd=tmp_path)
+    assert compiled.returncode == 0, compiled.stderr
+    for args in (("nexpro", "run", source), (sys.executable, "-I", "-S", source.with_suffix(".py"))):
+        outcome = run(*args, cwd=tmp_path)
+        assert outcome.returncode == 0, outcome.stderr
+        assert [json.loads(line) for line in outcome.stdout.splitlines()] == [
+            ["A", "D"], {"sku": "A", "quantity": 2}, "A", [1, 2], [["a", 1], ["b", 2]],
+        ]
