@@ -10,7 +10,8 @@ rule           -> "where" STRING "," expression "," STRING
 fields         -> field ("," field)*
 field          -> IDENTIFIER (":" type)? ("=" expression)?
 parameters     -> parameter ("," parameter)*
-type           -> (IDENTIFIER ("." IDENTIFIER)? | "null") "?"?
+type           -> (IDENTIFIER ("." IDENTIFIER)? | "null" | collection_type) "?"?
+collection_type -> "list" "[" type "]" | "dictionary" "[" type "," type "]"
 parameter      -> IDENTIFIER (":" type)? ("=" expression)?
 function_body  -> statement*
 block          -> statement*
@@ -36,9 +37,10 @@ addition       -> multiplication (("+" | "-") multiplication)*
 multiplication -> unary (("*" | "/" | "//" | "%") unary)*
 unary          -> ("+" | "-") unary | power
 power          -> postfix ("**" unary)?
-postfix        -> primary ("[" subscript "]" | "." IDENTIFIER)*
+postfix        -> primary ("?"? ("[" subscript "]" | "." IDENTIFIER))*
 subscript      -> expression | expression? ":" expression? (":" expression?)?
-list           -> "[" arguments? "]"
+list           -> "[" arguments? "]" | "[" comprehension "]"
+comprehension  -> expression "for" IDENTIFIER "in" expression ("if" expression)?
 dictionary     -> "{" (entry ("," entry)*)? "}"
 entry          -> expression ":" expression
 primary        -> NUMBER | STRING | "true" | "false" | "null"

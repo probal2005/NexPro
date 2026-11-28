@@ -307,6 +307,17 @@ Zero, false, and empty values are preserved. `??` binds less tightly than
 runs. An optional `else` handles the remaining cases. See
 [the invoice example](../examples/invoice_total.pa).
 
+### Optional field and index access
+
+Use `customer?.name` to read a record field only when the receiver is
+present. Use `stock?[sku]` to get a dictionary value, or `null` when the
+receiver is `null` or the key is missing. Optional indexing also produces
+`null` for an out-of-range list or string index. When the receiver is
+`null`, the index expression is skipped. Each step is guarded separately,
+as in `invoice?.customer?.name`. Invalid receiver types, wrong index types,
+and errors raised while evaluating the index still raise errors. Optional
+access is read-only.
+
 ## Typed functions
 
 Function annotations are optional:
@@ -349,6 +360,45 @@ say discount(0)
 
 This prints `5`, `null`, and `0`. A nullable named record still requires
 an instance of the specific record when the value is present.
+
+### Typed lists and dictionaries
+
+Use `list[T]` or `dictionary[K, V]` on a record field, function parameter,
+or return value. Types can be nested, for example
+`dictionary[string, list[integer?]]`. Use `?` after the closing bracket to
+make the collection itself nullable. An empty collection passes its
+element checks.
+
+NexPro checks contents when a record field is set or a function receives
+or returns a value. A mismatch reports a path such as `invoices[1]` or
+`stock['A']` in `error["details"]["path"]`. These annotations validate
+the collection at that boundary. To check an in-place edit, pass or
+assign the collection through an annotated boundary again. Named record
+elements must already be instances of the declared record type.
+
+## List comprehensions
+
+Use `[expression for item in iterable]` to create a list or add
+`if condition` after the iterable to filter it. The iterable is evaluated
+once. NexPro evaluates the filter before the result expression for each
+item and preserves iteration order. The loop name is local to the
+comprehension, and a callback created inside it captures its own iteration's
+binding.
+
+```nexpro
+record Stock(sku: string, quantity: integer)
+
+function shortages(rows: list[Stock], minimum: integer) -> list[string]
+    return [row.sku for row in rows if row.quantity < minimum]
+end
+
+rows = [Stock("A", 1), Stock("B", 9), Stock("C", 2)]
+reorder = shortages(rows, 3)
+say reorder
+say reorder?[9] ?? "No item at that index"
+```
+
+This prints `['A', 'C']` and `No item at that index`.
 
 ## Recoverable errors
 

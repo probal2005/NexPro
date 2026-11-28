@@ -78,6 +78,7 @@ from nexpro.ast import (
     While,
     Index,
     ListLiteral,
+    ListComprehension,
     Import,
     Export,
     Member,
@@ -249,9 +250,7 @@ class Parser:
             return self.locate(Dictionary(entries), token)
 
         if self.match(LBRACKET):
-            elements = self.expression_list(RBRACKET)
-            self.expect(RBRACKET, "Expected ']' after list elements")
-            return self.locate(ListLiteral(elements), token)
+            return self.locate(self.list_expression(), token)
 
         if self.match(LPAREN):
             node = self.expression()
@@ -346,13 +345,31 @@ class Parser:
     # Statement
     # ==========================================================
 
-    def expression_list(self, terminator):
-        expressions = []
-        if not self.check(terminator):
-            expressions.append(self.expression())
-            while self.match(COMMA):
-                expressions.append(self.expression())
-        return expressions
+    def list_expression(self):
+        if self.match(RBRACKET):
+            return ListLiteral([])
+        item = self.expression()
+        if self.check(IDENTIFIER) and self.current.value == "for":
+            self.advance()
+            name, iterable = self.loop_source()
+            condition = self.expression() if self.match(IF) else None
+            self.expect(RBRACKET, "Expected ']' after list comprehension")
+            return ListComprehension(item, name, iterable, condition)
+        elements = [item]
+        while self.match(COMMA):
+            elements.append(self.expression())
+        self.expect(RBRACKET, "Expected ']' after list elements")
+        return ListLiteral(elements)
+
+    def loop_source(self):
+        name = self.expect(IDENTIFIER, "Expected loop variable")
+        if not self.check(IDENTIFIER) or self.current.value != "in":
+            raise ParserError(
+                "Expected 'in' after loop variable",
+                self.current.line, self.current.column, self.filename,
+            )
+        self.advance()
+        return name.value, self.expression()
 
     def call(self, name, namespace=None):
         arguments = []
@@ -570,17 +587,10 @@ class Parser:
 
             if token.value == "for" and following is not None and following.type == IDENTIFIER:
                 self.advance()
-                name = self.expect(IDENTIFIER, "Expected loop variable")
-                if not self.check(IDENTIFIER) or self.current.value != "in":
-                    raise ParserError(
-                        "Expected 'in' after loop variable",
-                        self.current.line, self.current.column, self.filename,
-                    )
-                self.advance()
-                iterable = self.expression()
+                name, iterable = self.loop_source()
                 body = self.block(END, in_function=in_function, in_loop=True)
                 self.expect(END, "Expected 'end' after for block")
-                return For(name.value, iterable, body)
+                return For(name, iterable, body)
 
             if token.value in ("break", "continue") and (following is None or following.type not in (ASSIGN, LPAREN, LBRACKET, DOT)):
                 if not in_loop:

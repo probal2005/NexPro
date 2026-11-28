@@ -131,7 +131,7 @@ def test_literals_default_output_and_version(tmp_path):
     assert result.stdout == 'quoted "text"\n1.5\n'
     result = run("nexpro", "version", cwd=tmp_path)
     assert result.stdout == f"NexPro {version('nexpro')}\n"
-    assert version("nexpro") == "5.13.0"
+    assert version("nexpro") == "5.14.0"
 
 
 def test_compile_cannot_overwrite_source(tmp_path):
@@ -1018,3 +1018,33 @@ def test_optional_access_short_circuits_only_the_guarded_step(tmp_path):
     checked = run("nexpro", "check", source, cwd=tmp_path)
     assert checked.returncode == 1
     assert "Optional access cannot be an assignment target" in checked.stderr
+
+
+def test_list_comprehensions_filter_and_keep_scopes_separate(tmp_path):
+    source = tmp_path / "main.pa"
+    source.write_text(
+        'import "std/json" as json\nimport "std/list" as lists\n'
+        'record Stock(sku: string, quantity: integer)\n'
+        'function shortages(rows: list[Stock], minimum: integer) -> list[string]\n'
+        '    return [row.sku for row in rows if row.quantity < minimum]\nend\n'
+        'row = "outer"\n'
+        'say json.stringify(shortages([Stock("A", 1), Stock("B", 9), Stock("C", 2)], 3))\n'
+        'say json.stringify([[x + y for y in [1, 2]] for x in [10, 20]])\n'
+        'say json.stringify([1 / x for x in [0] if x != 0])\n'
+        'callbacks = [|| x for x in [2, 3]]\n'
+        'say json.stringify(lists.map(callbacks, |callback| callback()))\n'
+        'try\n    say [1 / row for row in [0]]\n'
+        'catch (error)\n    say error["code"]\nend\nsay row\n'
+        'say json.stringify([key for key in {"A": 1, "B": 2}])\n',
+        encoding="utf-8",
+    )
+    compiled = run("nexpro", "compile", source, cwd=tmp_path)
+    assert compiled.returncode == 0, compiled.stderr
+    for args in (("nexpro", "run", source), (sys.executable, "-I", "-S", source.with_suffix(".py"))):
+        outcome = run(*args, cwd=tmp_path)
+        assert outcome.returncode == 0, outcome.stderr
+        short, nested, filtered, callbacks, error, outer, keys = outcome.stdout.splitlines()
+        assert [json.loads(line) for line in (short, nested, filtered, callbacks, keys)] == [
+            ["A", "C"], [[11, 12], [21, 22]], [], [2, 3], ["A", "B"],
+        ]
+        assert (error, outer) == ("division_by_zero", "outer")

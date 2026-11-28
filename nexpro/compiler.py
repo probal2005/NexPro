@@ -5,7 +5,7 @@ from inspect import getsource
 from nexpro import data_builtins, standard
 from nexpro.ast import (
     Member, OptionalMember, OptionalIndex, Module, Slice, Assert, Assign, Binary, Boolean, Call, Function, If, Null, Number, Record, Return, Say, String,
-    Unary, Variable, While, Index, ListLiteral, For, Break, Continue, Logical, Coalesce, Lambda, Dictionary, SetItem, Try, Throw,
+    Unary, Variable, While, Index, ListLiteral, ListComprehension, For, Break, Continue, Logical, Coalesce, Lambda, Dictionary, SetItem, Try, Throw,
 )
 from nexpro.errors import EXECUTION_ERRORS
 _ERROR_TYPES = ", ".join(error.__name__ for error in EXECUTION_ERRORS)
@@ -259,6 +259,23 @@ def _expression(node, lines, indent, allow_missing=False):
         operand = _expression(node.operand, lines, indent)
         operator = "not " if node.operator == "not" else node.operator
         value = f"{operator}{operand}"
+    elif isinstance(node, ListComprehension):
+        iterable = _expression(node.iterable, lines, indent)
+        helper = f"_comprehension_{len(lines)}"
+        inner = indent + "    "
+        body = inner + "    "
+        lines.append(f"{indent}def {helper}(_outer_scope, _iterable):")
+        lines.append(f"{inner}_result = []")
+        lines.emit(f"{inner}for _item in _iterable:", node)
+        lines.append(f"{body}_scope = {{**_outer_scope, {node.name!r}: _item}}")
+        if node.condition is not None:
+            condition = _expression(node.condition, lines, body)
+            lines.append(f"{body}if not {condition}:")
+            lines.append(f"{body}    continue")
+        item = _expression(node.item, lines, body)
+        lines.append(f"{body}_result.append({item})")
+        lines.append(f"{inner}return _result")
+        value = f"{helper}(_scope, {iterable})"
     elif isinstance(node, ListLiteral):
         elements = [_expression(element, lines, indent) for element in node.elements]
         value = f"[{', '.join(elements)}]"

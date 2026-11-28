@@ -4,6 +4,18 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v5.14.0
+
+- Added list comprehensions with optional filters and scoped iteration variables.
+
+## v5.13.0
+
+- Added optional field and index access with short-circuit handling of null receivers.
+
+## v5.12.0
+
+- Added nested list and dictionary annotations with element-level error paths.
+
 ## v5.11.0
 
 - Added expression-bodied anonymous functions with lexical closures.

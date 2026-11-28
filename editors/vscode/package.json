@@ -2,7 +2,7 @@
   "name": "nexpro",
   "displayName": "NexPro",
   "description": "Syntax highlighting and syntax checks for NexPro .pa programs.",
-  "version": "5.13.0",
+  "version": "5.14.0",
   "license": "Apache-2.0",
   "publisher": "probal2005",
   "engines": {

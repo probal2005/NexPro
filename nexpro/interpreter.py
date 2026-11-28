@@ -32,6 +32,7 @@ from nexpro.ast import (
     While,
     Index,
     ListLiteral,
+    ListComprehension,
     For,
     Break,
     Continue,
@@ -185,6 +186,9 @@ class Interpreter:
         elif isinstance(node, Boolean):
             return node.value
 
+        elif isinstance(node, ListComprehension):
+            return self.list_comprehension(node)
+
         elif isinstance(node, ListLiteral):
             return [self.visit(element) for element in node.elements]
 
@@ -334,6 +338,21 @@ class Interpreter:
         )
 
     # ---------------------------------
+
+    def list_comprehension(self, node):
+        iterable = self.visit(node.iterable)
+        outer = self.runtime
+        result = []
+        try:
+            for item in iterable:
+                self.runtime = Runtime()
+                self.runtime.variables.update(outer.variables)
+                self.runtime.set(node.name, item)
+                if node.condition is None or self.visit(node.condition):
+                    result.append(self.visit(node.item))
+        finally:
+            self.runtime = outer
+        return result
 
     def lambda_value(self, node):
         captured = self.runtime

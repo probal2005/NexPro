@@ -167,6 +167,14 @@ class ListLiteral(Expression):
         self.elements = elements
 
 
+class ListComprehension(Expression):
+    def __init__(self, item, name, iterable, condition):
+        self.item = item
+        self.name = name
+        self.iterable = iterable
+        self.condition = condition
+
+
 class Index(Expression):
     def __init__(self, sequence, index):
         self.sequence = sequence
