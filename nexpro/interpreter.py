@@ -33,6 +33,8 @@ from nexpro.ast import (
     Index,
     ListLiteral,
     ListComprehension,
+    DictionaryComprehension,
+    Interpolation,
     For,
     Break,
     Continue,
@@ -47,7 +49,7 @@ from nexpro.data_builtins import DATA_BUILTINS, _argument_scope, _call_builtin, 
 from nexpro.errors import EXECUTION_ERRORS
 from nexpro.errors import RuntimeError as NexProRuntimeError
 from nexpro.runtime import Runtime
-from nexpro.standard import STANDARD_MODULES, _FunctionValue, _Record, _read_index, _optional_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
+from nexpro.standard import STANDARD_MODULES, _FunctionValue, _bindings, _display_text, _Record, _read_index, _optional_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
 
 
 BINARY_OPERATORS = {
@@ -177,6 +179,9 @@ class Interpreter:
         elif isinstance(node, Variable):
             return self.visit_variable(node)
 
+        elif isinstance(node, Interpolation):
+            return "".join(part if isinstance(part, str) else _display_text(self.visit(part)) for part in node.parts)
+
         elif isinstance(node, String):
             return self.visit_string(node)
 
@@ -264,7 +269,7 @@ class Interpreter:
         elif isinstance(node, For):
             try:
                 for value in self.visit(node.iterable):
-                    self.runtime.set(node.name, value)
+                    self.runtime.variables.update(_bindings(node.name, value))
                     try:
                         self.visit_block(node.body)
                     except _ContinueLoop:
@@ -342,14 +347,19 @@ class Interpreter:
     def list_comprehension(self, node):
         iterable = self.visit(node.iterable)
         outer = self.runtime
-        result = []
+        dictionary = isinstance(node, DictionaryComprehension)
+        result = {} if dictionary else []
         try:
             for item in iterable:
                 self.runtime = Runtime()
                 self.runtime.variables.update(outer.variables)
-                self.runtime.set(node.name, item)
+                self.runtime.variables.update(_bindings(node.name, item))
                 if node.condition is None or self.visit(node.condition):
-                    result.append(self.visit(node.item))
+                    if dictionary:
+                        key = self.visit(node.key)
+                        result[key] = self.visit(node.item)
+                    else:
+                        result.append(self.visit(node.item))
         finally:
             self.runtime = outer
         return result

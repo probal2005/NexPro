@@ -65,6 +65,35 @@ class _FunctionValue:
         return f"<function {self.name}>"
 
 
+def _display_text(value):
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
+
+
+def _bindings(pattern, value):
+    if isinstance(pattern, str):
+        return {pattern: value}
+    if not isinstance(value, list) or len(value) != len(pattern):
+        raise _CodedError("invalid_binding", f"Expected a list of {len(pattern)} values to unpack")
+    return dict(zip(pattern, value))
+
+
+def _list_zip(left, right):
+    return [[first, second] for first, second in zip(_as_list(left), _as_list(right))]
+
+
+def _list_enumerate(items):
+    return [[index, item] for index, item in enumerate(_as_list(items))]
+
+
+def _list_flat_map(items, function):
+    _check_list_callback(items, function)
+    return [child for item in list(items) for child in _as_list(function(item))]
+
+
 def _check_list_callback(items, function):
     _as_list(items)
     if not isinstance(function, _FunctionValue):
@@ -786,7 +815,8 @@ STANDARD_MODULES = {
     },
     "std/list": {"insert": _list_insert, "pop": _list_pop, "remove": _list_remove, "unique": _list_unique,
                  "map": _list_map, "filter": _list_filter, "find": _list_find,
-                 "group_by": _list_group_by, "sort_by": _list_sort_by, "reduce": _list_reduce},
+                 "group_by": _list_group_by, "sort_by": _list_sort_by, "reduce": _list_reduce,
+                 "zip": _list_zip, "enumerate": _list_enumerate, "flat_map": _list_flat_map},
     "std/dict": {"has": _dict_has, "remove": _dict_remove, "merge": _dict_merge,
                  "values": _dict_values, "items": _dict_items},
     "std/math": {"abs": abs, "round": round, "sqrt": math.sqrt},

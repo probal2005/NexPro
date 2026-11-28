@@ -15,6 +15,7 @@ from nexpro.tokens import (
     COALESCE,
     QUESTION,
     PIPE,
+    INTERPOLATION,
     ARROW,
     SAY,
     PLUS,
@@ -79,6 +80,8 @@ from nexpro.ast import (
     Index,
     ListLiteral,
     ListComprehension,
+    DictionaryComprehension,
+    Interpolation,
     Import,
     Export,
     Member,
@@ -206,6 +209,9 @@ class Parser:
         if self.match(PIPE):
             return self.locate(self.lambda_expression(), token)
 
+        if self.match(INTERPOLATION):
+            return self.locate(self.interpolation(token), token)
+
         if token.type == STRING:
 
             self.advance()
@@ -238,16 +244,7 @@ class Parser:
             return self.locate(Variable(token.value), token)
 
         if self.match(LBRACE):
-            entries = []
-            if not self.check(RBRACE):
-                while True:
-                    key = self.expression()
-                    self.expect(COLON, "Expected ':' after dictionary key")
-                    entries.append((key, self.expression()))
-                    if not self.match(COMMA):
-                        break
-            self.expect(RBRACE, "Expected '}' after dictionary entries")
-            return self.locate(Dictionary(entries), token)
+            return self.locate(self.dictionary_expression(), token)
 
         if self.match(LBRACKET):
             return self.locate(self.list_expression(), token)
@@ -345,6 +342,70 @@ class Parser:
     # Statement
     # ==========================================================
 
+    def interpolation(self, token):
+        from nexpro.lexer import Lexer
+
+        text = token.value
+        parts = []
+        literal = []
+        index = 0
+        while index < len(text):
+            char = text[index]
+            if char in "{}" and text[index:index + 2] == char * 2:
+                literal.append(char)
+                index += 2
+                continue
+            if char == "}":
+                raise ParserError("Unexpected '}' in interpolation", token.line, token.column, self.filename)
+            if char != "{":
+                literal.append(char)
+                index += 1
+                continue
+            parts.append("".join(literal))
+            literal.clear()
+            start = index + 1
+            lexer = Lexer(text[start:], self.filename)
+            lexer.line = token.line + text[:start].count("\n")
+            depth = 0
+            expression_tokens = []
+            while lexer.current is not None:
+                if lexer.current == "}" and not depth:
+                    break
+                part = lexer.scan_token()
+                if part is not None:
+                    expression_tokens.append(part)
+                    depth += (part.type == LBRACE) - (part.type == RBRACE)
+            if lexer.current is None:
+                raise ParserError("Unclosed interpolation", token.line, token.column, self.filename)
+            expression_tokens.append(type(token)(EOF, None, lexer.line, lexer.column))
+            parser = Parser(expression_tokens, self.filename)
+            parts.append(parser.expression())
+            if not parser.is_end():
+                parser.expect(EOF, "Expected the end of the interpolation expression")
+            index = start + lexer.position + 1
+        parts.append("".join(literal))
+        return Interpolation(parts)
+
+    def dictionary_expression(self):
+        if self.match(RBRACE):
+            return Dictionary([])
+        key = self.expression()
+        self.expect(COLON, "Expected ':' after dictionary key")
+        item = self.expression()
+        if self.check(IDENTIFIER) and self.current.value == "for":
+            self.advance()
+            name, iterable = self.loop_source()
+            condition = self.expression() if self.match(IF) else None
+            self.expect(RBRACE, "Expected '}' after dictionary comprehension")
+            return DictionaryComprehension(key, item, name, iterable, condition)
+        entries = [(key, item)]
+        while self.match(COMMA):
+            key = self.expression()
+            self.expect(COLON, "Expected ':' after dictionary key")
+            entries.append((key, self.expression()))
+        self.expect(RBRACE, "Expected '}' after dictionary entries")
+        return Dictionary(entries)
+
     def list_expression(self):
         if self.match(RBRACKET):
             return ListLiteral([])
@@ -361,15 +422,38 @@ class Parser:
         self.expect(RBRACKET, "Expected ']' after list elements")
         return ListLiteral(elements)
 
+    def is_destructuring_loop(self):
+        if self.peek().type != LBRACKET:
+            return False
+        position = self.position + 2
+        while self.tokens[position].type == IDENTIFIER:
+            position += 1
+            if self.tokens[position].type != COMMA:
+                break
+            position += 1
+        if self.tokens[position].type != RBRACKET:
+            return False
+        after = self.tokens[position + 1]
+        return after.type == IDENTIFIER and after.value == "in"
+
     def loop_source(self):
-        name = self.expect(IDENTIFIER, "Expected loop variable")
+        if self.match(LBRACKET):
+            names = [self.expect(IDENTIFIER, "Expected a binding name").value]
+            while self.match(COMMA):
+                names.append(self.expect(IDENTIFIER, "Expected a binding name").value)
+            close = self.expect(RBRACKET, "Expected ']' after binding names")
+            if len(names) != len(set(names)):
+                raise ParserError("Duplicate binding name", close.line, close.column, self.filename)
+            name = tuple(names)
+        else:
+            name = self.expect(IDENTIFIER, "Expected loop variable").value
         if not self.check(IDENTIFIER) or self.current.value != "in":
             raise ParserError(
                 "Expected 'in' after loop variable",
                 self.current.line, self.current.column, self.filename,
             )
         self.advance()
-        return name.value, self.expression()
+        return name, self.expression()
 
     def call(self, name, namespace=None):
         arguments = []
@@ -585,7 +669,9 @@ class Parser:
                 self.advance()
                 return Assert(self.expression())
 
-            if token.value == "for" and following is not None and following.type == IDENTIFIER:
+            if token.value == "for" and following is not None and (
+                following.type == IDENTIFIER or self.is_destructuring_loop()
+            ):
                 self.advance()
                 name, iterable = self.loop_source()
                 body = self.block(END, in_function=in_function, in_loop=True)

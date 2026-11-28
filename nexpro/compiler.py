@@ -5,7 +5,7 @@ from inspect import getsource
 from nexpro import data_builtins, standard
 from nexpro.ast import (
     Member, OptionalMember, OptionalIndex, Module, Slice, Assert, Assign, Binary, Boolean, Call, Function, If, Null, Number, Record, Return, Say, String,
-    Unary, Variable, While, Index, ListLiteral, ListComprehension, For, Break, Continue, Logical, Coalesce, Lambda, Dictionary, SetItem, Try, Throw,
+    Unary, Variable, While, Index, ListLiteral, ListComprehension, DictionaryComprehension, Interpolation, For, Break, Continue, Logical, Coalesce, Lambda, Dictionary, SetItem, Try, Throw,
 )
 from nexpro.errors import EXECUTION_ERRORS
 _ERROR_TYPES = ", ".join(error.__name__ for error in EXECUTION_ERRORS)
@@ -259,21 +259,30 @@ def _expression(node, lines, indent, allow_missing=False):
         operand = _expression(node.operand, lines, indent)
         operator = "not " if node.operator == "not" else node.operator
         value = f"{operator}{operand}"
+    elif isinstance(node, Interpolation):
+        parts = [repr(part) if isinstance(part, str) else
+                 f"_display_text({_expression(part, lines, indent)})" for part in node.parts]
+        value = f"''.join([{', '.join(parts)}])"
     elif isinstance(node, ListComprehension):
         iterable = _expression(node.iterable, lines, indent)
         helper = f"_comprehension_{len(lines)}"
         inner = indent + "    "
         body = inner + "    "
         lines.append(f"{indent}def {helper}(_outer_scope, _iterable):")
-        lines.append(f"{inner}_result = []")
+        dictionary = isinstance(node, DictionaryComprehension)
+        lines.append(f"{inner}_result = " + ("{}" if dictionary else "[]"))
         lines.emit(f"{inner}for _item in _iterable:", node)
-        lines.append(f"{body}_scope = {{**_outer_scope, {node.name!r}: _item}}")
+        lines.append(f"{body}_scope = {{**_outer_scope, **_bindings({node.name!r}, _item)}}")
         if node.condition is not None:
             condition = _expression(node.condition, lines, body)
             lines.append(f"{body}if not {condition}:")
             lines.append(f"{body}    continue")
+        key = _expression(node.key, lines, body) if dictionary else None
         item = _expression(node.item, lines, body)
-        lines.append(f"{body}_result.append({item})")
+        if dictionary:
+            lines.emit(f"{body}_result[{key}] = {item}", node)
+        else:
+            lines.append(f"{body}_result.append({item})")
         lines.append(f"{inner}return _result")
         value = f"{helper}(_scope, {iterable})"
     elif isinstance(node, ListLiteral):
@@ -378,7 +387,7 @@ def _statements(statements, lines, indent):
             item = f"_item_{len(lines)}"
             lines.emit(f"{indent}for {item} in {iterable}:", statement)
             body_indent = indent + "    "
-            lines.append(f"{body_indent}_scope[{statement.name!r}] = {item}")
+            lines.append(f"{body_indent}_scope.update(_bindings({statement.name!r}, {item}))")
             _statements(statement.body, lines, body_indent)
         elif isinstance(statement, Break):
             lines.append(f"{indent}break")

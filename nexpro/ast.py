@@ -76,6 +76,11 @@ class Variable(Expression):
 # Number
 # ==========================================================
 
+class Interpolation(Expression):
+    def __init__(self, parts):
+        self.parts = parts
+
+
 class Number(Expression):
 
     def __init__(self, value):
@@ -173,6 +178,12 @@ class ListComprehension(Expression):
         self.name = name
         self.iterable = iterable
         self.condition = condition
+
+
+class DictionaryComprehension(ListComprehension):
+    def __init__(self, key, item, name, iterable, condition):
+        super().__init__(item, name, iterable, condition)
+        self.key = key
 
 
 class Index(Expression):

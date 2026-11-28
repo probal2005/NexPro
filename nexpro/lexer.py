@@ -26,6 +26,7 @@ from nexpro.tokens import (
     COALESCE,
     QUESTION,
     PIPE,
+    INTERPOLATION,
     ARROW,
 
 PLUS,
@@ -545,6 +546,11 @@ class Lexer:
         # =================================================
 
     def scan_token(self):
+        if self.current == "f" and self.peek() in ("'", '"'):
+            self.advance()
+            token = self.string()
+            return Token(INTERPOLATION, token.value, token.line, token.column - 1)
+
 
         # Skip whitespace
         if self.current in " \t\r\n":
