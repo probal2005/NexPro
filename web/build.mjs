@@ -75,8 +75,13 @@ for (const project of await readdir('projects', { withFileTypes: true })) {
   }
   projectOptions.push(`<option value="project:${escape(project.name)}">${escape(title)}</option>`);
 }
-const projectLinks = liveProjects.map(({ slug, title, description }) => (
-  `<li><a href="/projects/${encodeURIComponent(slug)}/">` +
+liveProjects.push({
+  href: '/tool.html?example=inventory-reconciliation',
+  title: 'Inventory Reconciliation',
+  description: 'Compare expected and counted stock from two CSV files.',
+});
+const projectLinks = liveProjects.map(({ slug, href, title, description }) => (
+  `<li><a href="${href ?? `/projects/${encodeURIComponent(slug)}/`}">` +
   `<strong>${escape(title)}</strong><span>${escape(description)}</span></a></li>`
 ));
 await writeFile('dist/index.html', template.replaceAll('__NEXPRO_VERSION__', version)

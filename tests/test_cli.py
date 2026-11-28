@@ -131,7 +131,7 @@ def test_literals_default_output_and_version(tmp_path):
     assert result.stdout == 'quoted "text"\n1.5\n'
     result = run("nexpro", "version", cwd=tmp_path)
     assert result.stdout == f"NexPro {version('nexpro')}\n"
-    assert version("nexpro") == "5.3.0"
+    assert version("nexpro") == "5.4.0"
 
 
 def test_compile_cannot_overwrite_source(tmp_path):
@@ -619,7 +619,7 @@ def test_project_packages_named_cases_and_standalone_compilation(tmp_path):
     check = examples / "invoice-check"
     result = run("nexpro", "deps", cwd=tool)
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)[""]["rules"].endswith("/invoice.pa")
+    assert json.loads(result.stdout)[""]["rules"]["path"].endswith("/invoice.pa")
     for directory in (tool, check):
         result = run("nexpro", "test", cwd=directory)
         assert result.returncode == 0, result.stderr
@@ -721,3 +721,34 @@ def test_csv_validate_recovers_rows_with_physical_line_numbers(tmp_path):
         assert report["rows"] == [{"sku": "A\n1", "quantity": 2}, {"sku": "D", "quantity": 4}]
         assert (report["accepted"], report["rejected"]) == (2, 2)
         assert [(issue["line"], issue["column"]) for issue in report["issues"]] == [(4, "quantity"), (5, None)]
+
+
+def test_local_package_versions_are_checked_on_every_dependency_edge(tmp_path):
+    app = tmp_path / "app"
+    package = tmp_path / "rules"
+    app.mkdir()
+    package.mkdir()
+    (app / "main.pa").write_text('import "pkg/rules" as rules\nsay rules.value()\n', encoding="utf-8")
+    (package / "main.pa").write_text("function value()\n    return 7\nend\n", encoding="utf-8")
+    (package / "nexpro.toml").write_text('[project]\nentry = "main.pa"\nversion = "1.10.0"\n', encoding="utf-8")
+    manifest = app / "nexpro.toml"
+    base = '[project]\nentry = "main.pa"\n[dependencies]\nrules = {path = "../rules", version = ">=1.2.0,<2.0.0"}\n'
+    manifest.write_text(base, encoding="utf-8")
+
+    resolved = run("nexpro", "deps", cwd=app)
+    assert resolved.returncode == 0, resolved.stderr
+    rule = json.loads(resolved.stdout)[""]["rules"]
+    assert rule == {"path": (package / "main.pa").as_posix(), "version": "1.10.0", "requires": ">=1.2.0,<2.0.0"}
+    paths = run("nexpro", "deps", "--paths", cwd=app)
+    assert paths.returncode == 0 and json.loads(paths.stdout)[""]["rules"] == rule["path"]
+
+    manifest.write_text(base + 'different = {path = "../rules", version = "2.0.0"}\n', encoding="utf-8")
+    conflict = run("nexpro", "check", "--project", "--json", cwd=app)
+    assert conflict.returncode == 1 and not conflict.stderr
+    problem = json.loads(conflict.stdout)["diagnostics"][0]
+    assert Path(problem["filename"]) == manifest
+    assert "different" in problem["message"] and "requires 2.0.0; found 1.10.0" in problem["message"]
+
+    (package / "nexpro.toml").write_text('[project]\nentry = "main.pa"\n', encoding="utf-8")
+    conflict = run("nexpro", "bundle", cwd=app)
+    assert conflict.returncode == 1 and "unversioned package" in conflict.stderr

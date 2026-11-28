@@ -4,6 +4,27 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v5.4.0
+
+- Added release versions and dependency constraints for local packages.
+- Added package versions and requirements to `nexpro deps`, with `--paths` for the original path-only output.
+- Published Inventory Reconciliation as a standalone Playground tool.
+
+## v5.3.0
+
+- Added `csv.validate` for typed rows, line-numbered issues, and row totals.
+- Added an inventory reconciliation project that compares two stock CSVs.
+
+## v5.2.0
+
+- Added expected and actual output and recent statement locations to named test failures in the CLI and Playground.
+- Preserved the importing call site when a module fails during initialization.
+
+## v5.1.0
+
+- Added `nexpro check --project` for the project entry and native test files.
+- Shared diagnostic fields and import or export hints across the CLI, VS Code, and Playground.
+
 ## v5.0.0
 
 - Verified the project workflow across the CLI, generated Python, and the browser.

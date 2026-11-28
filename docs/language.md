@@ -393,3 +393,55 @@ supported. Import an entry with an alias, for example
 `import "pkg/rules" as rules`. A package resolves its own dependency names
 and relative imports. Run `nexpro deps` to inspect resolved entry points and
 diagnose missing dependencies or cycles.
+
+Declare a package's release version in its own manifest:
+
+```toml
+[project]
+entry = "invoice.pa"
+version = "1.0.0"
+```
+
+The consumer can require that version or a bounded range:
+
+```toml
+[dependencies]
+rules = { path = "../invoice-rules", version = ">=1.0.0,<2.0.0" }
+```
+
+Versions use three numeric components. Constraints support exact versions,
+`=`, `==`, `<`, `<=`, `>`, and `>=`. Separate clauses with commas to require
+all of them to match. A constrained dependency must declare a version. Each
+constraint is checked against the package at its specified path before code
+runs or a bundle is created. Existing dependencies written as a directory
+string can use packages with or without versions.
+
+## CSV validation
+
+Import `"std/csv" as csv` and call `csv.validate(text, schema)`. The schema
+maps required column names to `"text"`, `"integer"`, `"nonnegative_integer"`,
+`"number"` (finite), or `"boolean"` (`true` or `false`, case-insensitive).
+Empty or whitespace-only required cells are invalid. Extra columns remain
+text. Numeric and boolean cells are converted to values in the returned rows.
+
+```nexpro
+import "std/csv" as csv
+
+report = csv.validate("sku,quantity\nA,5\nB,-1\n",
+                      {"sku": "text", "quantity": "nonnegative_integer"})
+say report["accepted"]
+say report["rejected"]
+say report["issues"][0]["line"]
+```
+
+The report includes `rows`, `issues`, `accepted`, `rejected`, and `complete`.
+Each issue contains the physical starting `line`, a `column` name or `null`
+for a whole-row issue, and a `message`. The parser can continue after a row
+with invalid values or the wrong number of cells. A bad header or invalid
+CSV quoting sets `complete` to false. Check that flag before using the rows
+to make decisions about the entire file.
+
+For a browser tool that displays its own CSV report, use
+`csv_field(label, null, "", false)` to pass the uploaded text through to
+`csv.validate`. Ordinary CSV fields keep their automatic validation by
+default. See the [Inventory Reconciliation project](../projects/inventory-reconciliation/).

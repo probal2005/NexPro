@@ -1,6 +1,6 @@
 # Projects built with NexPro
 
-Each program reads one line of JSON and prints one JSON result. The program source is in `.pa` files. Use NexPro 4.9 or later to run every project below. In the [live playground](https://nexpro-playground.vercel.app/), open **Examples → NexPro projects** to load a program, its sample input, and any modules automatically.
+The program source is in `.pa` files. Most examples read one line of JSON and print one JSON result. The inventory reconciliation example also accepts two CSV uploads and requires NexPro 5.3 or later. In the [live playground](https://nexpro-playground.vercel.app/), open **Examples → NexPro projects** to load a program, its sample input, and any modules automatically.
 
 | Project | What it does | Live demo |
 | --- | --- | --- |
@@ -35,6 +35,8 @@ These projects use recent language features. Select a live form to try any of th
 | [Principal Repayment Ledger](loan-repayment/) | Applies principal payments in order and keeps the balance consistent when a payment fails. | [Open](https://nexpro-playground.vercel.app/projects/loan-repayment/) |
 
 ## Advanced projects
+
+[Inventory Reconciliation](inventory-reconciliation/) compares two stock CSVs and gives row-level feedback. [Open the live CSV tool](https://nexpro-playground.vercel.app/tool.html?example=inventory-reconciliation).
 
 | Project | What it does | Live demo |
 | --- | --- | --- |

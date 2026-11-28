@@ -3,7 +3,7 @@ name = "invoice-tool"
 entry = "main.pa"
 
 [dependencies]
-rules = "../invoice-rules"
+rules = { path = "../invoice-rules", version = ">=1.0.0,<2.0.0" }
 
 [cases.mixed_rows]
 input = '''"number,amount_cents\nINV-1,1800\nINV-2,bad\nINV-3,1200"

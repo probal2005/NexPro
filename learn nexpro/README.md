@@ -1,6 +1,6 @@
 # Learn NexPro
 
-A complete course for NexPro 5.0, from your first `.pa` program to a shareable
+A complete course for NexPro 5.4, from your first `.pa` program to a shareable
 CSV inventory tool. Each of the 38 lessons includes definitions, syntax, use
 cases, advantages, limitations, a runnable example, expected output, and an
 exercise with an answer.
@@ -78,6 +78,8 @@ the examples locally.
 37. [Capstone — publish a validated invoice tool](37-invoice-workflow.md)
 
 38. [Reuse, test, and share an invoice project](38-invoice-project.md)
+
+39. [Check, debug, and validate a two-CSV project](39-diagnostics-and-csv.md)
 
 ## References
 

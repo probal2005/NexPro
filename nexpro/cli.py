@@ -9,7 +9,7 @@ from nexpro import __version__
 from nexpro.compiler import compile_program
 from nexpro.errors import NexProError, diagnostic
 from nexpro.interpreter import Interpreter
-from nexpro.loader import load_program as load_modules
+from nexpro.loader import load_program as load_modules, package_scope
 from nexpro.project import MANIFEST, PackageGraph, find_project, init_project
 from nexpro.standard import _configure_stdio
 from nexpro.testing import run_case
@@ -153,7 +153,8 @@ def main(argv=None):
     initialize = commands.add_parser("init", help="Create a NexPro project")
     initialize.add_argument("directory", type=Path, nargs="?", default=Path("."))
     commands.add_parser("bundle", help="Write a portable Playground project bundle as JSON")
-    commands.add_parser("deps", help="Show the local dependency graph")
+    deps = commands.add_parser("deps", help="Show the local dependency graph and package versions")
+    deps.add_argument("--paths", action="store_true", help="Print the original path-only dependency graph")
     commands.add_parser("test", help="Run a project's NexPro tests")
     commands.add_parser("version", help="Show the NexPro version")
     commands.add_parser("debug-adapter", help="Start the VS Code debug adapter")
@@ -197,10 +198,17 @@ def main(argv=None):
                 print(json.dumps(bundle_project(project), ensure_ascii=False))
                 return 0
             graph = PackageGraph(project)
-            resolved = {
-                scope: {name: graph.source_path(path)[1].as_posix() for name, path in links.items()}
-                for scope, links in graph.imports.items()
-            }
+            resolved = {}
+            for scope, links in graph.imports.items():
+                resolved[scope] = {}
+                for name, path in links.items():
+                    physical_path = graph.source_path(path)[1].as_posix()
+                    requirement = graph.requirements[scope].get(name)
+                    resolved[scope][name] = physical_path if args.paths else {
+                        "path": physical_path,
+                        "version": graph.versions[package_scope(path)],
+                        "requires": requirement[0] if requirement else None,
+                    }
             print(json.dumps(resolved, indent=2))
             return 0
         project = find_project(args.source.parent if args.source is not None else None)

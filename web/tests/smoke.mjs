@@ -104,6 +104,16 @@ try {
     name: 'invoice.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bundle)),
   });
   await page.getByText('Project loaded.', { exact: true }).waitFor();
+  const source = page.locator('#source');
+  await source.fill(bundle.source.replace('pkg/rules', 'missing.pa'));
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: 'Check syntax' }).click();
+  await page.getByText('Program failed', { exact: true }).waitFor();
+  const problem = await page.locator('#result').textContent();
+  assert.match(problem, /File   : main\.pa/);
+  assert.match(problem, /Line   : 1/);
+  assert.match(problem, /Check the module filename/);
+  await source.fill(bundle.source);
   await page.getByRole('button', { name: 'Run code' }).click();
   await page.getByText('Run complete', { exact: true }).waitFor();
   assert.match(await page.locator('#result').textContent(), /Net cents: 2700/);
@@ -120,6 +130,12 @@ try {
   await page.getByRole('button', { name: 'Run project tests' }).click();
   await page.getByText('Tests complete', { exact: true }).waitFor();
   assert.match(await page.locator('#result').textContent(), /2 passed, 0 failed/);
+  await source.fill(bundle.source.replace('total = 0', 'total = 1 / 0'));
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: 'Run project tests' }).click();
+  await page.getByText('Program failed', { exact: true }).waitFor();
+  assert.match(await page.locator('#result').textContent(), /FAIL mixed_rows[\s\S]*Expected:[\s\S]*Actual:[\s\S]*main\.pa:[0-9]+[\s\S]*Recent statements/);
+  await source.fill(bundle.source);
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Share tool', exact: true }).click();
   await page.locator('#share-url').waitFor();
@@ -131,8 +147,21 @@ try {
   });
   await page.getByRole('button', { name: 'Calculate', exact: true }).click();
   await page.locator('#tool-results dd').getByText('1800', { exact: true }).waitFor();
+  await page.goto(new URL('tool.html?example=inventory-reconciliation', base).href);
+  await page.getByLabel('Expected stock CSV').setInputFiles({
+    name: 'expected.csv', mimeType: 'text/csv', buffer: Buffer.from('sku,quantity\nA,2\nB,5\nC,3\n'),
+  });
+  await page.getByLabel('Counted stock CSV').setInputFiles({
+    name: 'counted.csv', mimeType: 'text/csv', buffer: Buffer.from('sku,quantity\nA,2\nB,7\nD,4\nE,-1\nA,8\nF\n'),
+  });
+  await page.getByRole('button', { name: 'Calculate', exact: true }).click();
+  for (const label of ['Quantity differences', 'Missing from count', 'Unexpected SKUs']) {
+    await page.locator('#tool-results dt').getByText(label, { exact: true }).waitFor();
+  }
+  await page.getByText('quantity: Expected a nonnegative integer.', { exact: true }).waitFor();
+  await page.getByText('Wrong number of columns.', { exact: true }).waitFor();
   assert.deepEqual(external, []);
-  console.log('Browser smoke passed: imported form, exact integers, mobile report, CSV download, and project sharing.');
+  console.log('Browser smoke passed: imported form, exact integers, mobile report, CSV download, project diagnostics, test failures, sharing, and two-file CSV validation.');
 } finally {
   await browser?.close();
   server.close();

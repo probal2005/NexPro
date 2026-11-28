@@ -1,5 +1,17 @@
 # Upgrade NexPro
 
+## Upgrade to NexPro 5.4
+
+Install the [5.4 wheel and VSIX](https://github.com/probal2005/NexPro/releases/tag/v5.4.0).
+Use `nexpro check --project` for the entry and native tests and `nexpro test`
+to run tests. Named test failures include expected and actual output, the
+runtime stack when available, and the last eight executed statements.
+
+Existing string-valued local dependency paths continue to work. The default
+`nexpro deps` JSON now includes `path`, `version`, and `requires` for each
+dependency. Use `nexpro deps --paths` in scripts that consume the previous
+path-only format.
+
 ## Upgrade to NexPro 5.0
 
 Install the [5.0 wheel and VSIX](https://github.com/probal2005/NexPro/releases/tag/v5.0.0).

@@ -19,12 +19,13 @@ your first `.pa` program to a shareable CSV inventory tool.
 
 ## Built with NexPro
 
-Explore [24 runnable NexPro projects](projects/README.md), including group
+Explore [25 runnable NexPro projects](projects/README.md), including group
 expense settlement, student report cards, and tournament standings. Each
 project includes its `.pa` source, a sample input, and the expected output.
 Every project has an editable live form in the Playground.
 
 - [Multi-Warehouse Fulfillment Planner](https://nexpro-playground.vercel.app/projects/fulfillment-planner/) handles priority and staged stock deductions.
+- [Inventory Reconciliation](https://nexpro-playground.vercel.app/tool.html?example=inventory-reconciliation) compares two stock CSVs and identifies invalid rows.
 - [Invoice Audit](https://nexpro-playground.vercel.app/projects/invoice-audit/) validates nested customer and invoice records.
 - [Booking Revenue Optimizer](https://nexpro-playground.vercel.app/projects/booking-optimizer/) finds the highest-value schedule without overlapping bookings.
 
@@ -57,11 +58,11 @@ or attach imported sibling `.pa` files. Select **Stop** to interrupt a running p
 ### Install the CLI
 
 Use Python 3.11 or later. Download the wheel from the
-[5.3.0 release](https://github.com/probal2005/NexPro/releases/tag/v5.3.0),
+[5.4.0 release](https://github.com/probal2005/NexPro/releases/tag/v5.4.0),
 then run these commands from your download directory.
 
 ```sh
-python -m pip install ./nexpro-5.3.0-py3-none-any.whl
+python -m pip install ./nexpro-5.4.0-py3-none-any.whl
 nexpro version
 ```
 
@@ -130,11 +131,11 @@ Ada
 | Command | What it does |
 | --- | --- |
 | `nexpro run file.pa` | Run a program. Add `--trace` to see executed source locations on standard error. |
-| `nexpro check file.pa` | Check syntax and imports without running the program. Add `--json` for editor integration. |
+| `nexpro check file.pa` | Check syntax, imports, and export declarations without running the program. Use `--project` to include the project entry and native tests, or `--json` for structured diagnostics. |
 | `nexpro compile file.pa -o file.py` | Generate standalone Python. Omit `-o` to write a sibling `.py` file. |
 | `nexpro init my-project` | Create a starter file and project manifest. |
 | `nexpro test` | Run native test files and named manifest cases. |
-| `nexpro deps` | Inspect declared local package dependencies. |
+| `nexpro deps` | Show resolved local package paths, versions, and constraints. |
 | `nexpro bundle` | Write a portable Playground project bundle to standard output. |
 | `nexpro version` | Print the installed version. |
 | `nexpro help` | List the available commands. |

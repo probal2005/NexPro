@@ -2,9 +2,10 @@ import { shareUrl, sharedTool } from './tool-share.js';
 import { toolPreview } from './tool-preview.js';
 
 const examples = new Map([
-  ['bill', ['Bill Splitter', 'tool_bill']],
-  ['quote', ['Freelance Quote', 'tool_quote']],
-  ['inventory', ['Inventory Reorder', 'tool_inventory']],
+  ['bill', ['Bill Splitter', 'examples/tool_bill.pa']],
+  ['quote', ['Freelance Quote', 'examples/tool_quote.pa']],
+  ['inventory', ['Inventory Reorder', 'examples/tool_inventory.pa']],
+  ['inventory-reconciliation', ['Inventory Reconciliation', 'projects/inventory-reconciliation/example.json']],
 ]);
 const title = document.querySelector('#public-title');
 const status = document.querySelector('#public-status');
@@ -77,10 +78,10 @@ async function load() {
   const example = examples.get(new URLSearchParams(location.search).get('example'));
   if (shared) program = shared;
   else if (example) {
-    const [name, filename] = example;
-    const response = await fetch(`examples/${filename}.pa`);
+    const [name, path] = example;
+    const response = await fetch(path);
     if (!response.ok) throw new Error('The example could not be loaded.');
-    program = { source: await response.text(), modules: {} };
+    program = path.endsWith('.json') ? await response.json() : { source: await response.text(), modules: {} };
     title.textContent = document.title = name;
   } else {
     throw new Error('Open this page using a NexPro tool link.');
