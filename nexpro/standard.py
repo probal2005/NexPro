@@ -193,6 +193,20 @@ def _json_stringify(value):
     return json.dumps(value, ensure_ascii=False, allow_nan=False)
 
 
+def _csv_headers(reader, required):
+    headers = next((row for row in reader if row), None)
+    if headers is None:
+        if required:
+            raise _CodedError("csv_missing_columns", "CSV header is missing.")
+        return None
+    if not all(headers) or len(set(headers)) != len(headers):
+        raise ValueError("CSV column names must be unique and non-empty.")
+    missing = [name for name in required if name not in headers]
+    if missing:
+        raise _CodedError("csv_missing_columns", "Missing CSV columns: " + ", ".join(missing))
+    return headers
+
+
 def _csv_parse(text, required=None):
     if required is None:
         required = []
@@ -202,16 +216,9 @@ def _csv_parse(text, required=None):
         raise TypeError("CSV input must be text.")
     reader = csv.reader(StringIO(text.removeprefix("\ufeff"), newline=""), strict=True)
     try:
-        headers = next((row for row in reader if row), None)
+        headers = _csv_headers(reader, required)
         if headers is None:
-            if required:
-                raise _CodedError("csv_missing_columns", "CSV header is missing.")
             return []
-        if not all(headers) or len(set(headers)) != len(headers):
-            raise ValueError("CSV column names must be unique and non-empty.")
-        missing = [name for name in required if name not in headers]
-        if missing:
-            raise _CodedError("csv_missing_columns", "Missing CSV columns: " + ", ".join(missing))
         rows = []
         for row in reader:
             if not row:
@@ -222,6 +229,90 @@ def _csv_parse(text, required=None):
         return rows
     except csv.Error as error:
         raise ValueError(f"Invalid CSV near line {reader.line_num}: {error}") from error
+
+
+def _csv_validate(text, schema):
+    """Return typed valid records and line-numbered issues from a CSV."""
+    types = ("text", "integer", "nonnegative_integer", "number", "boolean")
+    if not isinstance(text, str):
+        raise TypeError("CSV input must be text.")
+    if not isinstance(schema, dict) or any(
+        not isinstance(name, str) or not name or kind not in types for name, kind in schema.items()
+    ):
+        raise TypeError("CSV validation requires a dictionary of column names and supported types.")
+
+    reader = csv.reader(StringIO(text.removeprefix("\ufeff"), newline=""), strict=True)
+    report = {"rows": [], "issues": [], "accepted": 0, "rejected": 0, "complete": False}
+    try:
+        headers = _csv_headers(reader, schema)
+    except (ValueError, csv.Error) as error:
+        report["issues"].append({"line": max(1, reader.line_num), "column": None, "message": str(error)})
+        return report
+    if headers is None:
+        report["complete"] = True
+        return report
+
+    while True:
+        line = reader.line_num + 1
+        try:
+            values = next(reader)
+        except StopIteration:
+            report["complete"] = True
+            break
+        except csv.Error as error:
+            report["issues"].append({"line": line, "column": None, "message": f"Invalid CSV: {error}"})
+            report["rejected"] += 1
+            break
+        if not values:
+            continue
+        if len(values) != len(headers):
+            report["issues"].append({"line": line, "column": None, "message": "Wrong number of columns."})
+            report["rejected"] += 1
+            continue
+
+        row = dict(zip(headers, values))
+        before = len(report["issues"])
+        for name, kind in schema.items():
+            try:
+                row[name] = _csv_validate_cell(row[name], kind)
+            except (ValueError, OverflowError) as error:
+                report["issues"].append({"line": line, "column": name, "message": str(error)})
+        if len(report["issues"]) == before:
+            report["rows"].append(row)
+            report["accepted"] += 1
+        else:
+            report["rejected"] += 1
+    return report
+
+
+def _csv_validate_cell(value, kind):
+    trimmed = value.strip()
+    if not trimmed:
+        raise ValueError("A value is required.")
+    if kind == "text":
+        return value
+    if kind == "boolean":
+        if trimmed.lower() not in ("true", "false"):
+            raise ValueError("Expected true or false.")
+        return trimmed.lower() == "true"
+    if kind == "number":
+        try:
+            number = float(trimmed)
+        except ValueError:
+            raise ValueError("Expected a finite number.") from None
+        if not math.isfinite(number):
+            raise ValueError("Expected a finite number.")
+        return number
+    digits = trimmed[1:] if trimmed[:1] in ("+", "-") else trimmed
+    if not digits.isascii() or not digits.isdecimal():
+        raise ValueError("Expected an integer.")
+    try:
+        number = int(trimmed)
+    except ValueError:
+        raise ValueError("Integer is too long.") from None
+    if kind == "nonnegative_integer" and number < 0:
+        raise ValueError("Expected a nonnegative integer.")
+    return number
 
 
 def _csv_stringify(rows):
@@ -512,6 +603,6 @@ STANDARD_MODULES = {
     "std/list": {"insert": _list_insert, "pop": _list_pop, "remove": _list_remove, "unique": _list_unique},
     "std/dict": {"has": _dict_has, "remove": _dict_remove, "merge": _dict_merge},
     "std/math": {"abs": abs, "round": round, "sqrt": math.sqrt},
-    "std/csv": {"parse": _csv_parse, "stringify": _csv_stringify},
+    "std/csv": {"parse": _csv_parse, "stringify": _csv_stringify, "validate": _csv_validate},
     "std/json": {"parse": _json_parse, "stringify": _json_stringify},
 }

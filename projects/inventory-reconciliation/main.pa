@@ -1,0 +1,25 @@
+import "reconcile.pa" as inventory
+import "std/json" as json
+
+function run()
+    expected = csv_field("Expected stock CSV", null, "", false)
+    counted = csv_field("Counted stock CSV", null, "", false)
+    if expected == "" and counted == ""
+        try
+            files = json.parse(input())
+            expected = files["expected"]
+            counted = files["counted"]
+        catch (error)
+            if error["code"] == "end_of_input"
+                return null
+            end
+            throw error["code"], error["message"]
+        end
+    end
+    if expected == "" or counted == ""
+        return null
+    end
+    inventory.report(expected, counted)
+end
+
+run()

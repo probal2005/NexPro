@@ -191,7 +191,9 @@ DATA_BUILTINS.update({"number_field": _number_field, "text_field": _text_field, 
 DATA_BUILTINS.update({"select_field": _select_field, "checkbox_field": _checkbox_field, "field_check": _field_check})
 
 
-def _csv_field(label, required=None, default=""):
+def _csv_field(label, required=None, default="", validate_rows=True):
+    if not isinstance(validate_rows, bool):
+        raise TypeError("CSV field validation must be true or false.")
     _field_label(label)
     if required is not None and (not isinstance(required, list) or len(required) > 100
             or any(not isinstance(name, str) or not 1 <= len(name) <= 120 for name in required)):

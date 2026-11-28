@@ -79,8 +79,8 @@ class ToolPreview:
             self.errors.setdefault(label, message)
         return bool(condition)
 
-    def csv_field(self, label, required=None, default=""):
-        _csv_field(label, required, default)
+    def csv_field(self, label, required=None, default="", validate_rows=True):
+        _csv_field(label, required, default, validate_rows)
         text = self.field(label, default, "file", required=True)
         self.fields[label].pop("value")
         if label not in self.values and not text:
@@ -89,7 +89,8 @@ class ToolPreview:
             _csv_field(label, required, text)
             if not text.strip():
                 raise ValueError("The CSV file is empty.")
-            _csv_parse(text, required)
+            if validate_rows:
+                _csv_parse(text, required)
         except (ValueError, TypeError) as error:
             self.errors[label] = str(error)
             return ""

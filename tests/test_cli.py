@@ -131,7 +131,7 @@ def test_literals_default_output_and_version(tmp_path):
     assert result.stdout == 'quoted "text"\n1.5\n'
     result = run("nexpro", "version", cwd=tmp_path)
     assert result.stdout == f"NexPro {version('nexpro')}\n"
-    assert version("nexpro") == "5.2.0"
+    assert version("nexpro") == "5.3.0"
 
 
 def test_compile_cannot_overwrite_source(tmp_path):
@@ -701,3 +701,23 @@ def test_named_runtime_failure_preserves_output_and_cross_module_stack(tmp_path)
     assert "at answer" in result.stderr and "logic.pa:3" in result.stderr
     assert "at <program>" in result.stderr and "main.pa:3" in result.stderr
     assert "Recent statements" in result.stderr
+
+
+def test_csv_validate_recovers_rows_with_physical_line_numbers(tmp_path):
+    source = tmp_path / "validate.pa"
+    source.write_text(
+        'import "std/csv" as csv\nimport "std/json" as json\n'
+        'say json.stringify(csv.validate(json.parse(input()), {"sku": "text", "quantity": "nonnegative_integer"}))\n',
+        encoding="utf-8",
+    )
+    compiled = run("nexpro", "compile", source, cwd=tmp_path)
+    assert compiled.returncode == 0, compiled.stderr
+    stdin = json.dumps('sku,quantity\n"A\n1",2\nB,-1\nC\nD,4\n') + "\n"
+    for args in (("nexpro", "run", source), (sys.executable, "-I", "-S", source.with_suffix(".py"))):
+        result = run(*args, cwd=tmp_path, input_text=stdin)
+        assert result.returncode == 0, result.stderr
+        report = json.loads(result.stdout)
+        assert report["complete"] is True
+        assert report["rows"] == [{"sku": "A\n1", "quantity": 2}, {"sku": "D", "quantity": 4}]
+        assert (report["accepted"], report["rejected"]) == (2, 2)
+        assert [(issue["line"], issue["column"]) for issue in report["issues"]] == [(4, "quantity"), (5, None)]

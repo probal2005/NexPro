@@ -1,0 +1,71 @@
+import "std/csv" as csv
+import "std/dict" as dict
+import "std/json" as json
+
+export report
+
+function index(label, text)
+    validated = csv.validate(text, {"sku": "text", "quantity": "nonnegative_integer"})
+    stock = {}
+    duplicates = 0
+    for row in validated["rows"]
+        sku = row["sku"]
+        if dict.has(stock, sku)
+            if duplicates < 5
+                result(label + " duplicate", sku)
+            end
+            duplicates = duplicates + 1
+        else
+            stock[sku] = row["quantity"]
+        end
+    end
+    result(label + " valid SKUs", len(stock))
+    result(label + " rejected rows", validated["rejected"] + duplicates)
+    if len(validated["issues"]) > 0
+        shown = 0
+        for issue in validated["issues"]
+            if shown < 5
+                reason = issue["message"]
+                if issue["column"] != null
+                    reason = issue["column"] + ": " + reason
+                end
+                result(label + " line " + json.stringify(issue["line"]), reason)
+                shown = shown + 1
+            end
+        end
+    end
+    return {"stock": stock, "complete": validated["complete"]}
+end
+
+function report(expected_csv, counted_csv)
+    expected = index("Expected", expected_csv)
+    counted = index("Counted", counted_csv)
+    if not expected["complete"] or not counted["complete"]
+        result("Reconciliation", "Fix the CSV headers or malformed records.")
+        return null
+    end
+    baseline = expected["stock"]
+    actual = counted["stock"]
+    matches = 0
+    changed = 0
+    missing = 0
+    unexpected = 0
+    for sku in baseline
+        if not dict.has(actual, sku)
+            missing = missing + 1
+        elif baseline[sku] == actual[sku]
+            matches = matches + 1
+        else
+            changed = changed + 1
+        end
+    end
+    for sku in actual
+        if not dict.has(baseline, sku)
+            unexpected = unexpected + 1
+        end
+    end
+    result("Matching SKUs", matches)
+    result("Quantity differences", changed)
+    result("Missing from count", missing)
+    result("Unexpected SKUs", unexpected)
+end

@@ -3,7 +3,7 @@ const vscode = require('vscode');
 const builtins = {
   append: 'append(list, value) — Add an item to a list.',
   checkbox_field: 'checkbox_field(label, default) — Declare a boolean checkbox.',
-  csv_field: 'csv_field(label, columns, default) — Declare a CSV file upload.',
+  csv_field: 'csv_field(label, columns, default, validate_rows) — Declare a CSV file upload.',
   download_csv: 'download_csv(filename, text) — Export a CSV file.',
   field_check: 'field_check(label, condition, message) — Validate a declared field.',
   select_field: 'select_field(label, options, default) — Declare a dropdown.',

@@ -1,0 +1,33 @@
+[project]
+name = "inventory-reconciliation"
+entry = "main.pa"
+
+[cases.mixed_count]
+input = '''
+{"expected":"sku,quantity\nA,2\nB,5\nC,3\n","counted":"sku,quantity\nA,2\nB,7\nD,4\nE,-1\nA,8\n"}
+'''
+stdout = """
+Expected valid SKUs: 3
+Expected rejected rows: 0
+Counted duplicate: A
+Counted valid SKUs: 3
+Counted rejected rows: 2
+Counted line 5: quantity: Expected a nonnegative integer.
+Matching SKUs: 1
+Quantity differences: 1
+Missing from count: 1
+Unexpected SKUs: 1
+"""
+
+[cases.missing_header]
+input = '''
+{"expected":"sku,quantity\nA,2\n","counted":"sku,stock\nA,2\n"}
+'''
+stdout = """
+Expected valid SKUs: 1
+Expected rejected rows: 0
+Counted valid SKUs: 0
+Counted rejected rows: 0
+Counted line 1: Missing CSV columns: quantity
+Reconciliation: Fix the CSV headers or malformed records.
+"""
