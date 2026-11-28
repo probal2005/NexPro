@@ -1,6 +1,7 @@
 """Standard modules available to the interpreter and generated Python."""
 
 import csv
+import heapq
 import json
 import math
 import operator
@@ -8,6 +9,7 @@ import re
 import statistics
 import sys
 from collections import deque
+from contextvars import ContextVar
 from io import StringIO
 from datetime import date, timedelta
 from decimal import Context, Decimal, Inexact, ROUND_HALF_EVEN, ROUND_HALF_UP, localcontext
@@ -34,6 +36,21 @@ def _error_code(error):
     return "runtime_error"
 
 
+_ERROR_ALIASES = {
+    "ZeroDivisionError": ("division_by_zero",),
+    "ArithmeticError": ("division_by_zero", "arithmetic_error", "decimal_inexact"),
+    "TypeError": ("invalid_type", "function_parameter_type", "function_return_type", "record_field_type"),
+    "KeyError": ("missing_key",),
+    "IndexError": ("invalid_index",),
+    "EOFError": ("end_of_input",),
+    "RecursionError": ("recursion_limit",),
+}
+
+
+def _exception_matches(code, selector):
+    return selector is None or code == selector or code in _ERROR_ALIASES.get(selector, ())
+
+
 def _error_record(code, message, location, details=None):
     function, filename, line = location or (None, None, None)
     record = {"code": code, "message": message, "file": filename, "line": line, "function": function}
@@ -44,9 +61,9 @@ def _error_record(code, message, location, details=None):
 
 _TYPE_NAMES = {
     type(None): "null", bool: "boolean", int: "integer", float: "float",
-    str: "string", list: "list", dict: "dictionary", Decimal: "decimal", date: "date",
+    str: "string", list: "list", dict: "dictionary", tuple: "tuple", set: "set", Decimal: "decimal", date: "date",
 }
-RECORD_FIELD_TYPES = frozenset((*_TYPE_NAMES.values(), "queue", "linked_list", "record"))
+RECORD_FIELD_TYPES = frozenset((*_TYPE_NAMES.values(), "queue", "linked_list", "record", "iterator", "heap", "deque", "exception", "object", "class", "interface"))
 
 
 def _type_of(value):
@@ -60,12 +77,214 @@ class _FunctionValue:
     def __init__(self, name, invoke):
         self.name = name
         self.invoke = invoke
+        self.lexical = False
 
     def __call__(self, *arguments):
         return self.invoke(arguments, {})
 
     def __repr__(self):
         return f"<function {self.name}>"
+
+
+class _Iterator:
+    _nexpro_type = "iterator"
+
+    def __init__(self, source):
+        self.source = iter(source)
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        return next(self.source)
+
+    def close(self):
+        close = getattr(self.source, "close", None)
+        self.source = iter(())
+        if close is not None:
+            close()
+
+
+def _iter_close(iterator):
+    if not isinstance(iterator, _Iterator):
+        raise TypeError("Expected a NexPro iterator.")
+    iterator.close()
+
+
+def _iter_next(iterator):
+    if not isinstance(iterator, _Iterator):
+        raise TypeError("Expected a NexPro iterator.")
+    try:
+        return {"done": False, "value": next(iterator)}
+    except StopIteration:
+        return {"done": True, "value": None}
+
+
+class _Heap:
+    _nexpro_type = "heap"
+
+    def __init__(self, values):
+        self.values = list(values)
+        heapq.heapify(self.values)
+
+
+def _heap_push(heap, value):
+    if not isinstance(heap, _Heap):
+        raise TypeError("Expected a heap.")
+    candidate = heap.values.copy()
+    heapq.heappush(candidate, value)
+    heap.values = candidate
+
+
+def _heap_pop(heap):
+    if not isinstance(heap, _Heap):
+        raise TypeError("Expected a heap.")
+    candidate = heap.values.copy()
+    value = heapq.heappop(candidate)
+    heap.values = candidate
+    return value
+
+
+class _Deque(deque):
+    _nexpro_type = "deque"
+
+
+def _deque_operation(queue, operation, *arguments):
+    if not isinstance(queue, _Deque):
+        raise TypeError("Expected a deque.")
+    return getattr(queue, operation)(*arguments)
+
+
+def _default_lookup(mapping, key, default):
+    return _as_dict(mapping).get(key, default)
+
+
+_METHOD_CONTEXT = ContextVar("nexpro_method", default=None)
+
+
+class _Interface:
+    _nexpro_type = "interface"
+
+    def __init__(self, name, methods):
+        self.name = name
+        self.methods = frozenset(methods)
+
+    def contains(self, instance):
+        return isinstance(instance, _Instance) and self in instance.kind.interfaces
+
+
+class _Class(_FunctionValue):
+    _nexpro_type = "class"
+
+    def __init__(self, name, parent, methods, abstract, interfaces=()):
+        if parent is not None and not isinstance(parent, _Class):
+            raise TypeError("A base type must be a class.")
+        super().__init__(name, self.construct)
+        self.parent = parent
+        self.methods = methods
+        inherited = set() if parent is None else parent.abstract
+        if any(not isinstance(interface, _Interface) for interface in interfaces):
+            raise TypeError("Implemented types must be interfaces.")
+        inherited_interfaces = () if parent is None else parent.interfaces
+        self.interfaces = set(interfaces).union(inherited_interfaces)
+        missing = {name for interface in self.interfaces for name in interface.methods if self.method(name) is None}
+        self.abstract = (inherited - methods.keys()) | set(abstract) | missing
+
+    def method(self, name):
+        if name in self.methods:
+            return self, self.methods[name]
+        if self.parent is not None:
+            return self.parent.method(name)
+        return None
+
+    def construct(self, arguments, named):
+        if self.abstract:
+            missing = ", ".join(sorted(self.abstract))
+            raise _CodedError("abstract_class", f"Class '{self.name}' requires methods: {missing}")
+        instance = _Instance(self)
+        constructor = self.method("init")
+        if constructor is not None:
+            instance.bind("init", constructor).invoke(arguments, named)
+        elif arguments or named:
+            raise TypeError(f"Class '{self.name}' has no constructor arguments.")
+        return instance
+
+    def contains(self, instance):
+        if not isinstance(instance, _Instance):
+            return False
+        current = instance.kind
+        while current is not None:
+            if current is self:
+                return True
+            current = current.parent
+        return False
+
+
+class _Instance:
+    _nexpro_type = "object"
+
+    def __init__(self, kind):
+        self.kind = kind
+        self.fields = {}
+        self.private_owners = {}
+
+    def check_private(self, name, owner=None):
+        if name.startswith("_"):
+            context = _METHOD_CONTEXT.get()
+            if context is None or context[0] is not self or (owner is not None and context[1] is not owner):
+                raise _CodedError("private_member", f"Member '{name}' is private.")
+
+    def bind(self, name, definition):
+        owner, method = definition
+
+        def invoke(arguments, named):
+            self.check_private(name, owner)
+            token = _METHOD_CONTEXT.set((self, owner))
+            try:
+                return method.invoke([self, *arguments], named)
+            finally:
+                _METHOD_CONTEXT.reset(token)
+
+        return _FunctionValue(name, invoke)
+
+    def read(self, name):
+        method = self.kind.method(name)
+        if method is not None:
+            self.check_private(name, method[0])
+            return self.bind(name, method)
+        self.check_private(name, self.private_owners.get(name))
+        if name not in self.fields:
+            raise KeyError(f"Object of class '{self.kind.name}' has no field '{name}'")
+        return self.fields[name]
+
+    def write(self, name, value):
+        self.check_private(name, self.private_owners.get(name))
+        if self.kind.method(name) is not None:
+            raise TypeError(f"Cannot replace method '{name}' with a field.")
+        if name.startswith("_"):
+            self.private_owners[name] = _METHOD_CONTEXT.get()[1]
+        self.fields[name] = value
+
+    def __repr__(self):
+        return f"<{self.kind.name} object>"
+
+
+def _invoke_method(owner, name, arguments, named):
+    if not isinstance(owner, _Instance):
+        raise TypeError("Method calls require an object.")
+    method = owner.read(name)
+    if not isinstance(method, _FunctionValue):
+        raise TypeError(f"'{name}' is not a method.")
+    return method.invoke(arguments, named)
+
+
+def _decorate(decorator, function):
+    if not isinstance(decorator, _FunctionValue):
+        raise TypeError("Expected a NexPro decorator function.")
+    result = decorator(function)
+    if not isinstance(result, _FunctionValue):
+        raise TypeError("A decorator must return a NexPro function.")
+    return result
 
 
 def _display_text(value):
@@ -76,11 +295,67 @@ def _display_text(value):
     return str(value)
 
 
+class _Set:
+    _nexpro_type = "set"
+
+    def __init__(self, values=()):
+        self.values = dict.fromkeys(values)
+
+    def __iter__(self):
+        return iter(self.values)
+
+    def __contains__(self, value):
+        return value in self.values
+
+    def __len__(self):
+        return len(self.values)
+
+    def __eq__(self, other):
+        return isinstance(other, _Set) and self.values.keys() == other.values.keys()
+
+    def add(self, value):
+        self.values[value] = None
+
+    def discard(self, value):
+        self.values.pop(value, None)
+
+    def union(self, other):
+        if not isinstance(other, _Set):
+            raise TypeError("Expected a set.")
+        return _Set((*self, *other))
+
+    def intersection(self, other):
+        if not isinstance(other, _Set):
+            raise TypeError("Expected a set.")
+        return _Set(value for value in self if value in other)
+
+    def __repr__(self):
+        return f"set({list(self)!r})"
+
+
+def _set_operation(items, name, *arguments):
+    if not isinstance(items, _Set):
+        raise TypeError("Expected a set.")
+    return getattr(items, name)(*arguments)
+
+
+def _set_has(items, value):
+    if not isinstance(items, _Set):
+        raise TypeError("Expected a set.")
+    return value in items
+
+
+def _lexical_binding(function):
+    value = _FunctionValue(function.name, function.invoke)
+    value.lexical = True
+    return value
+
+
 def _bindings(pattern, value):
     if isinstance(pattern, str):
         return {pattern: value}
-    if not isinstance(value, list) or len(value) != len(pattern):
-        raise _CodedError("invalid_binding", f"Expected a list of {len(pattern)} values to unpack")
+    if not isinstance(value, (list, tuple)) or len(value) != len(pattern):
+        raise _CodedError("invalid_binding", f"Expected a list or tuple of {len(pattern)} values to unpack")
     return dict(zip(pattern, value))
 
 
@@ -252,6 +527,11 @@ def _annotation_failure(annotation, value, resolve, path):
                 return None
         else:
             definition = resolve(base)
+            if isinstance(definition, (_Class, _Interface)):
+                if definition.contains(value):
+                    return None
+                if isinstance(value, _Instance):
+                    actual = value.kind.name
             if isinstance(value, _Record):
                 if value.definition is definition:
                     return None
@@ -349,12 +629,17 @@ def _check_record_rule(name, rule, condition, message):
 
 
 def _record_field(record, name):
+    if isinstance(record, _Instance):
+        return record.read(name)
     if not isinstance(record, _Record):
         raise TypeError("Dot access requires a record.")
     return record[name]
 
 
 def _record_set_field(record, name, value):
+    if isinstance(record, _Instance):
+        record.write(name, value)
+        return
     if not isinstance(record, _Record):
         raise TypeError("Dot assignment requires a record.")
     record[name] = value
@@ -386,7 +671,28 @@ def _record_update(record, changes):
     return record
 
 
+class _ExceptionValue:
+    _nexpro_type = "exception"
+
+    def __init__(self, code, message):
+        if not isinstance(message, str):
+            raise TypeError("An exception message must be text.")
+        self.code = code
+        self.message = message
+
+
+def _exception_constructor(name):
+    def invoke(arguments, named):
+        if named or len(arguments) != 1:
+            raise TypeError("An exception constructor needs one message.")
+        return _ExceptionValue(name, arguments[0])
+
+    return _FunctionValue(name, invoke)
+
+
 def _throw(message, code="thrown"):
+    if isinstance(message, _ExceptionValue) and code == "thrown":
+        raise _CodedError(message.code, message.message)
     if not isinstance(code, str) or not code.strip() or not isinstance(message, str):
         raise TypeError("throw requires a text message and a non-empty text code.")
     raise _CodedError(code, message)
@@ -941,6 +1247,19 @@ def _table_join(left, right, key, right_key=None):
 
 
 STANDARD_MODULES = {
+    "std/iter": {"from": _Iterator, "next": _iter_next, "close": _iter_close},
+    "std/set": {"new": _Set, "has": _set_has, "add": lambda items, value: _set_operation(items, "add", value),
+                "discard": lambda items, value: _set_operation(items, "discard", value),
+                "union": lambda items, other: _set_operation(items, "union", other),
+                "intersection": lambda items, other: _set_operation(items, "intersection", other)},
+    "std/collections": {
+        "count": _stats_count_by, "heap": _Heap, "push": _heap_push, "pop": _heap_pop,
+        "deque": _Deque, "append": lambda queue, value: _deque_operation(queue, "append", value),
+        "append_left": lambda queue, value: _deque_operation(queue, "appendleft", value),
+        "pop_left": lambda queue: _deque_operation(queue, "popleft"),
+        "pop_right": lambda queue: _deque_operation(queue, "pop"),
+        "get_default": _default_lookup,
+    },
     "std/table": {"join": _table_join, "duplicates": _table_duplicates},
     "std/decimal": {"parse": _decimal_parse, "round": _decimal_round, "format": _decimal_format},
     "std/date": {"parse": _date_parse, "add_days": _date_add_days, "days_between": _date_days_between},

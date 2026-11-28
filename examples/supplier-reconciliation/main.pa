@@ -4,6 +4,7 @@ import "std/decimal" as money
 import "std/dict" as dict
 import "std/json" as json
 import "std/record" as records
+import "std/set" as sets
 import "std/table" as table
 
 type StockIndex = dictionary[string, integer]
@@ -27,7 +28,16 @@ function catalog_index(rows) -> StockIndex
     return {row["sku"]: row["available"] for row in rows}
 end
 
+generator function supplier_rows(rows)
+    for row in rows
+        yield row
+    end
+end
+
 function reconcile(input_data)
+    function note(prefix, *parts)
+        return prefix + join(parts, "")
+    end
     catalog = csv.validate(input_data["catalog"], {"sku": "text", "available": "nonnegative_integer"})
     if not catalog["complete"] or catalog["rejected"] > 0
         throw "catalog_invalid", "The stock catalog contains invalid rows."
@@ -43,15 +53,15 @@ function reconcile(input_data)
     })
     rejected = []
     for issue in supplier["issues"]
-        append(rejected, f"Line {issue['line']}: {issue['message']}")
+        append(rejected, note(f"Line {issue['line']}", ": ", issue["message"]))
     end
-    duplicate_ids = {id: true for id in table.duplicates(supplier["rows"], "id")}
+    duplicate_ids = sets.new(table.duplicates(supplier["rows"], "id"))
     candidates = []
     documents = {}
-    for row in supplier["rows"]
+    for row in supplier_rows(supplier["rows"])
         id = row["id"]
         try
-            if duplicate_ids?[id] ?? false
+            if sets.has(duplicate_ids, id)
                 throw "duplicate_id", "Duplicate supplier ID."
             end
             batch = records.from_dict("Batch", {"items": [{

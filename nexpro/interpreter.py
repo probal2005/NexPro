@@ -13,8 +13,9 @@ from nexpro.ast import (
     Slice,
     Assert,
     Try,
-    Throw,
+    Throw, Rethrow, ExceptionDeclaration,
     Assign,
+    Pass, GlobalAssign, Spread,
     Destructure,
     Variable,
     String,
@@ -22,7 +23,7 @@ from nexpro.ast import (
     Say,
     Binary,
     Call,
-    Function,
+    Function, Class, Interface,
     Record,
     Return,
     Unary,
@@ -32,7 +33,7 @@ from nexpro.ast import (
     While,
     Match,
     Index,
-    ListLiteral,
+    ListLiteral, TupleLiteral, Yield,
     ListComprehension,
     DictionaryComprehension,
     Interpolation,
@@ -46,11 +47,11 @@ from nexpro.ast import (
     SetItem,
 )
 
-from nexpro.data_builtins import DATA_BUILTINS, _argument_scope, _call_builtin, _extended_arithmetic, _say_value
+from nexpro.data_builtins import DATA_BUILTINS, _argument_scope, _add_named, _spread_keywords, _spread_positionals, _call_builtin, _extended_arithmetic, _say_value
 from nexpro.errors import EXECUTION_ERRORS
 from nexpro.errors import RuntimeError as NexProRuntimeError
 from nexpro.runtime import Runtime
-from nexpro.standard import STANDARD_MODULES, _FunctionValue, _bindings, _display_text, _matches_type, _matches_value, _binary_value, _unary_number, _Record, _read_index, _optional_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
+from nexpro.standard import STANDARD_MODULES, _FunctionValue, _lexical_binding, _Iterator, _Class, _Instance, _Interface, _exception_constructor, _exception_matches, _invoke_method, _decorate, _bindings, _display_text, _matches_type, _matches_value, _binary_value, _unary_number, _Record, _read_index, _optional_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
 
 
 class _ReturnFromFunction(Exception):
@@ -81,6 +82,7 @@ class Interpreter:
         self.exports = None
         self.functions = {}
         self.function_name = "<program>"
+        self.active_error = None
         self.builtins = {
             **DATA_BUILTINS,
             "len": len,
@@ -149,7 +151,10 @@ class Interpreter:
                 module = self.aliases[sequence.name]
                 if module.exports is None and module.globals.exists(node.name):
                     return module.globals.get(node.name)
-                if isinstance(module.visible_function(node.name), Function):
+                exported = module.visible_function(node.name)
+                if isinstance(exported, (_FunctionValue, _Interface)):
+                    return exported
+                if isinstance(exported, Function):
                     return _FunctionValue(node.name, lambda args, named:
                                           self.call_module_function(module, node.name, args, named, node))
                 if module.exports is not None:
@@ -162,6 +167,13 @@ class Interpreter:
 
         elif isinstance(node, Destructure):
             self.runtime.variables.update(_bindings(node.names, self.visit(node.value)))
+            return None
+
+        elif isinstance(node, Pass):
+            return None
+
+        elif isinstance(node, GlobalAssign):
+            self.globals.set(node.name, self.visit(node.value))
             return None
 
         elif isinstance(node, Assign):
@@ -184,6 +196,9 @@ class Interpreter:
 
         elif isinstance(node, ListComprehension):
             return self.list_comprehension(node)
+
+        elif isinstance(node, TupleLiteral):
+            return tuple(self.visit(item) for item in node.elements)
 
         elif isinstance(node, ListLiteral):
             return [self.visit(element) for element in node.elements]
@@ -222,30 +237,29 @@ class Interpreter:
             return None
 
         elif isinstance(node, Match):
-            subject = self.visit(node.subject)
-            for mode, pattern, binding, body in node.cases:
-                matches = (_matches_type(pattern, subject, lambda name: self.resolve_record_type(name)[1])
-                           if mode == "is" else _matches_value(subject, self.visit(pattern)))
-                if matches:
-                    if binding is not None:
-                        self.runtime.set(binding, subject)
-                    return self.visit_block(body)
-            return self.visit_block(node.otherwise)
+            return self.visit_block(self.match_branch(node))
 
         elif isinstance(node, If):
             body = node.then_body if self.visit(node.condition) else node.else_body
             return self.visit_block(body or [])
 
+        elif isinstance(node, ExceptionDeclaration):
+            self.functions[node.name] = _exception_constructor(node.name)
+            return None
+
+        elif isinstance(node, Rethrow):
+            raise self.active_error
+
         elif isinstance(node, Try):
+            previous = self.active_error
             try:
                 self.visit_block(node.body)
             except NexProRuntimeError as error:
-                location = error.frames[0] if error.frames else None
-                value = error.message
-                if node.structured:
-                    value = _error_record(error.code, error.message, location, error.details)
-                self.runtime.set(node.error_name, value)
-                self.visit_block(node.handler)
+                self.visit_block(self.bind_caught_error(node, error))
+            finally:
+                self.active_error = previous
+                if node.cleanup is not None:
+                    self.visit_block(node.cleanup)
             return None
 
         elif isinstance(node, Throw):
@@ -295,8 +309,29 @@ class Interpreter:
         elif isinstance(node, Binary):
             return self.visit_binary(node)
 
+        elif isinstance(node, Interface):
+            self.functions[node.name] = _Interface(node.name, node.methods)
+            return None
+
+        elif isinstance(node, Class):
+            parent = self.resolve_annotation(node.parent) if node.parent else None
+            methods = {method.name: self.function_value(method, None) for method in node.methods}
+            interfaces = [self.resolve_annotation(item) for item in node.interfaces]
+            self.functions[node.name] = _Class(node.name, parent, methods, node.abstract, interfaces)
+            return None
+
         elif isinstance(node, Function):
-            self.functions[node.name] = node
+            if node.nested or node.decorators:
+                captured = self.runtime if node.nested else None
+                value = self.function_value(node, captured)
+                for decorator in reversed([self.visit(part) for part in node.decorators]):
+                    value = _decorate(decorator, value)
+                if node.nested:
+                    self.runtime.set(node.name, _lexical_binding(value))
+                else:
+                    self.functions[node.name] = value
+            else:
+                self.functions[node.name] = node
             return None
 
         elif isinstance(node, Call):
@@ -324,13 +359,16 @@ class Interpreter:
         self.module_exports = getattr(node, 'module_exports', {})
         self.visit_block(node.statements)
 
+    def observe_statement(self, statement):
+        if self.observer is not None:
+            self.observer(self, statement)
+        if self.trace is not None and statement.location is not None:
+            filename, line = statement.location
+            self.trace(f"[trace] {filename}:{line} in {self.function_name}")
+
     def visit_block(self, statements):
         for statement in statements:
-            if self.observer is not None:
-                self.observer(self, statement)
-            if self.trace is not None and statement.location is not None:
-                filename, line = statement.location
-                self.trace(f"[trace] {filename}:{line} in {self.function_name}")
+            self.observe_statement(statement)
             self.visit(statement)
 
     # ---------------------------------
@@ -397,6 +435,9 @@ class Interpreter:
         if self.globals.exists(node.name):
             return self.globals.get(node.name)
         if node.name in self.functions:
+            value = self.functions[node.name]
+            if isinstance(value, (_FunctionValue, _Interface)):
+                return value
             return _FunctionValue(node.name, lambda args, named: self.call_function(node.name, args, named, node))
         return self.globals.get(node.name)
 
@@ -436,10 +477,31 @@ class Interpreter:
             raise NexProRuntimeError(f"Undefined module alias '{namespace}'")
         return self.aliases[namespace]
 
+    def function_value(self, definition, captured):
+        return _FunctionValue(definition.name, lambda args, named:
+                              self.call_function(definition.name, args, named, definition,
+                                                 definition=definition, captured=captured))
+
     def visit_call(self, node):
-        arguments = [self.visit(argument) for argument in node.arguments]
-        named = {name: self.visit(value) for name, value in node.named_arguments}
+        receiver = self.visit(node.receiver) if node.receiver is not None else None
+        arguments = []
+        for argument in node.arguments:
+            if isinstance(argument, Spread):
+                arguments.extend(_spread_positionals(self.visit(argument.value)))
+            else:
+                arguments.append(self.visit(argument))
+        named = {}
+        for name, expression in node.named_arguments:
+            value = self.visit(expression)
+            items = _spread_keywords(value).items() if name is None else [(name, value)]
+            _add_named(named, items)
+        if node.receiver is not None:
+            return _invoke_method(receiver, node.name, arguments, named)
         if node.namespace is not None:
+            if node.namespace not in self.aliases:
+                owner = self.runtime.variables.get(node.namespace, self.globals.variables.get(node.namespace))
+                if isinstance(owner, _Instance):
+                    return _invoke_method(owner, node.name, arguments, named)
             module = self.get_module(node.namespace)
             if module.functions.get(node.name) is _record_from_dict:
                 def invoke(namespace, name, values):
@@ -450,6 +512,9 @@ class Interpreter:
                     node.name, lambda *args: _record_from_dict(invoke, *args), arguments, named,
                 )
             return self.call_module_function(module, node.name, arguments, named, node)
+        local = self.runtime.variables.get(node.name)
+        if isinstance(local, _FunctionValue) and local.lexical:
+            return local.invoke(arguments, named)
         if node.name not in self.functions and node.name not in self.builtins:
             value = self.runtime.variables.get(node.name, self.globals.variables.get(node.name))
             if isinstance(value, _FunctionValue):
@@ -466,6 +531,14 @@ class Interpreter:
     def resolve_record_type(self, annotation):
         alias, _, name = annotation.rpartition(".")
         return self.resolve_record(alias or None, name)
+
+    def resolve_annotation(self, annotation):
+        alias, _, name = annotation.rpartition(".")
+        module = self.get_module(alias) if alias else self
+        definition = module.visible_function(name) if alias else module.functions.get(name)
+        if isinstance(definition, (_Class, _Interface)):
+            return definition
+        return self.resolve_record_type(annotation)[1]
 
     def convert_nested_record(self, field, annotation, values, node):
         try:
@@ -505,15 +578,25 @@ class Interpreter:
             return None
         return self.functions.get(name)
 
-    def call_function(self, name, arguments, named, node, allow_builtin=True, convert=False):
-        function = self.functions.get(name) if allow_builtin else self.visible_function(name)
+    def call_function(self, name, arguments, named, node, allow_builtin=True, convert=False, definition=None, captured=None):
+        function = definition if definition is not None else (
+            self.functions.get(name) if allow_builtin else self.visible_function(name)
+        )
         if function is None:
             if allow_builtin and name in self.builtins:
                 return _call_builtin(name, self.builtins[name], arguments, named)
             raise NexProRuntimeError(f"Undefined function '{node.name}'")
+        if isinstance(function, _Interface):
+            raise TypeError("An interface cannot be instantiated.")
+        if isinstance(function, _FunctionValue):
+            return function.invoke(arguments, named)
         if callable(function):
             return _call_builtin(name, function, arguments, named)
-        supplied = _argument_scope(name, function.parameters, len(function.defaults), arguments, named)
+        supplied = _argument_scope(name, function.parameters, len(function.defaults), arguments, named,
+                                   function.variadic, function.keyword_rest)
+
+        if function.generator:
+            return self.generator_value(function, supplied, captured)
 
         caller = self.runtime
         caller_name = self.function_name
@@ -522,12 +605,16 @@ class Interpreter:
         self.function_depth += 1
         try:
             if isinstance(function, Record):
-                nested_types = _record_nested_types(function.field_types, lambda name: self.resolve_record_type(name)[1])
+                nested_types = _record_nested_types(function.field_types, self.resolve_annotation)
                 if convert:
                     _convert_record_fields(
                         supplied, function.field_types, nested_types,
                         lambda field, annotation, values: self.convert_nested_record(field, annotation, values, node),
                     )
+            if captured is not None:
+                self.runtime.variables.update(captured.variables)
+                for parameter in function.parameters:
+                    self.runtime.variables.pop(parameter, None)
             self.runtime.variables.update(supplied)
             first_default = len(function.parameters) - len(function.defaults)
             for parameter, default in zip(function.parameters[first_default:], function.defaults):
@@ -559,7 +646,131 @@ class Interpreter:
             self.function_name = caller_name
             self.function_depth -= 1
 
+    def match_branch(self, node):
+        subject = self.visit(node.subject)
+        for mode, pattern, binding, body in node.cases:
+            matches = (_matches_type(pattern, subject, self.resolve_annotation)
+                       if mode == "is" else _matches_value(subject, self.visit(pattern)))
+            if matches:
+                if binding is not None:
+                    self.runtime.set(binding, subject)
+                return body
+        return node.otherwise
+
+    def bind_caught_error(self, node, error):
+        for code, name, structured, statements in node.handlers:
+            if _exception_matches(error.code, code):
+                self.active_error = error
+                location = error.frames[0] if error.frames else None
+                value = _error_record(error.code, error.message, location, error.details) if structured else error.message
+                self.runtime.set(name, value)
+                return statements
+        raise error
+
+    def generator_try(self, node):
+        previous = self.active_error
+        try:
+            yield from self.generator_block(node.body)
+        except NexProRuntimeError as error:
+            yield from self.generator_block(self.bind_caught_error(node, error))
+        finally:
+            self.active_error = previous
+            if node.cleanup is not None:
+                yield from self.generator_block(node.cleanup)
+
+    def generator_value(self, function, supplied, captured):
+        scope = Runtime()
+
+        def body():
+            if captured is not None:
+                scope.variables.update(captured.variables)
+                for name in function.parameters:
+                    scope.variables.pop(name, None)
+            scope.variables.update(supplied)
+            optional = function.parameters[len(function.parameters) - len(function.defaults):]
+            for name, default in zip(optional, function.defaults):
+                if name not in supplied:
+                    scope.set(name, self.visit(default))
+            for name, expected in function.parameter_types.items():
+                self.check_function_type(function, name, expected, scope.get(name))
+            try:
+                yield from self.generator_block(function.body)
+            except _ReturnFromFunction:
+                return
+
+        def resume():
+            iterator = body()
+            saved_error = None
+
+            def step(action):
+                nonlocal saved_error
+                caller = self.runtime, self.function_name, self.active_error
+                self.runtime, self.function_name, self.active_error = scope, function.name, saved_error
+                self.function_depth += 1
+                try:
+                    return action()
+                finally:
+                    saved_error = self.active_error
+                    self.runtime, self.function_name, self.active_error = caller
+                    self.function_depth -= 1
+
+            try:
+                while True:
+                    try:
+                        value = step(iterator.__next__)
+                    except StopIteration:
+                        return
+                    yield value
+            finally:
+                step(iterator.close)
+
+        return _Iterator(resume())
+
+    def generator_block(self, statements):
+        for node in statements:
+            self.observe_statement(node)
+            try:
+                yield from self.generator_statement(node)
+            except NexProRuntimeError as error:
+                if not error.frames:
+                    error.add_frame(self.function_name, node.location)
+                raise
+            except EXECUTION_ERRORS as error:
+                runtime_error = NexProRuntimeError(str(error), _error_code(error), getattr(error, "details", None))
+                runtime_error.add_frame(self.function_name, node.location)
+                raise runtime_error from error
+
+    def generator_statement(self, node):
+        if isinstance(node, Yield):
+            yield self.visit(node.value)
+        elif isinstance(node, If):
+            branch = node.then_body if self.visit(node.condition) else node.else_body
+            yield from self.generator_block(branch or [])
+        elif isinstance(node, For):
+            for item in self.visit(node.iterable):
+                self.runtime.variables.update(_bindings(node.name, item))
+                try:
+                    yield from self.generator_block(node.body)
+                except _ContinueLoop:
+                    continue
+                except _BreakLoop:
+                    break
+        elif isinstance(node, While):
+            while self.visit(node.condition):
+                try:
+                    yield from self.generator_block(node.body)
+                except _ContinueLoop:
+                    continue
+                except _BreakLoop:
+                    break
+        elif isinstance(node, Match):
+            yield from self.generator_block(self.match_branch(node))
+        elif isinstance(node, Try):
+            yield from self.generator_try(node)
+        else:
+            self.visit(node)
+
     def check_function_type(self, function, parameter, expected, value):
         return _check_function_type(
-            function.name, parameter, expected, value, lambda name: self.resolve_record_type(name)[1],
+            function.name, parameter, expected, value, self.resolve_annotation,
         )

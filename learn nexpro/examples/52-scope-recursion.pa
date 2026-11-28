@@ -1,0 +1,14 @@
+visits = 0
+function triangular(n)
+    global visits = visits + 1
+    if n == 0
+        return 0
+    end
+    return n + triangular(n - 1)
+end
+
+if true
+    pass
+end
+say triangular(3)
+say visits

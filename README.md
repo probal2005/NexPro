@@ -14,7 +14,7 @@ declarations, or use the same program from a terminal or as standalone Python.
 
 ## Learn NexPro
 
-Follow the [51-lesson Learn NexPro 6.0 course](learn%20nexpro/README.md) from
+Follow the [59-lesson Learn NexPro 6.8 course](learn%20nexpro/README.md) from
 your first `.pa` program to a supplier reconciliation report. Use the
 [language inventory](learn%20nexpro/language-inventory.md) as a reference
 and the [advanced project lab](learn%20nexpro/advanced-project-lab.md) for practice.
@@ -51,7 +51,7 @@ Try ten [advanced projects using NexPro 6.0](projects/README.md#advanced-project
 
 ## Supplier reconciliation
 
-Run the NexPro 6.0 example to match supplier CSV rows against a stock
+Run the supplier reconciliation example with NexPro 6.8 to match supplier CSV rows against a stock
 catalog, explain rejected rows, and calculate an exact invoice and credit
 total. [Run the sample](examples/supplier-reconciliation/).
 
@@ -68,11 +68,11 @@ or attach imported sibling `.pa` files. Select **Stop** to interrupt a running p
 ### Install the CLI
 
 Use Python 3.11 or later. Download the wheel from the
-[6.0.0 release](https://github.com/probal2005/NexPro/releases/tag/v6.0.0),
+[6.8.0 release](https://github.com/probal2005/NexPro/releases/tag/v6.8.0),
 then run these commands from your download directory.
 
 ```sh
-python -m pip install ./nexpro-6.0.0-py3-none-any.whl
+python -m pip install ./nexpro-6.8.0-py3-none-any.whl
 nexpro version
 ```
 

@@ -1,11 +1,10 @@
 # Learn NexPro
 
-Learn NexPro 6.0 in 51 numbered lessons, from your first program to a
-supplier reconciliation report. Start at lesson 01 or jump to the 6.0 topics
+Learn NexPro 6.8 in 59 numbered lessons, from your first program to classes, generators, and typed exception handling. Start at lesson 01 or jump to the 6.0 topics
 and try them with the advanced projects.
 
 Use the [NexPro Playground](https://nexpro-playground.vercel.app/) to follow along
-in your browser, or install the [NexPro 6.0 CLI](../docs/HELP.md) to run and compile
+in your browser, or install the [NexPro 6.8 CLI](../docs/HELP.md) to run and compile
 the examples locally.
 
 The [language inventory](language-inventory.md) lists built-ins, standard
@@ -90,6 +89,17 @@ modules, operator groups, and the lesson that covers each topic.
 51. [Capstone — reconcile supplier CSVs](51-supplier-reconciliation.md)
 
 Use the [advanced project lab](advanced-project-lab.md) to practice with ten live projects.
+
+## General-purpose programming in NexPro 6.8
+
+52. [Scope, pass, and recursion](52-scope-recursion.md)
+53. [Variable argument lists](53-variadic-functions.md)
+54. [Nested functions and decorators](54-nested-functions-decorators.md)
+55. [Tuples, sets, counters, heaps, and deques](55-specialized-collections.md)
+56. [Iterators and generators](56-generators.md)
+57. [Classes, constructors, and methods](57-classes.md)
+58. [Inheritance, abstract methods, and private members](58-inheritance.md)
+59. [Typed exceptions, rethrow, and cleanup](59-typed-exceptions.md)
 
 ## References
 

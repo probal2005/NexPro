@@ -1,0 +1,22 @@
+interface Measured
+    method area
+end
+
+class Shape implements Measured
+    abstract area
+    function init(self, size)
+        self.side = size
+    end
+end
+
+class Square extends Shape
+    function area(self)
+        return self.side * self.side
+    end
+end
+
+function measure(shape: Measured)
+    return shape.area()
+end
+
+say measure(Square(4))

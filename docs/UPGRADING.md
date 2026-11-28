@@ -1,5 +1,16 @@
 # Upgrade NexPro
 
+## Upgrade to NexPro 6.8
+
+Install the [6.8 wheel and VSIX](https://github.com/probal2005/NexPro/releases/tag/v6.8.0)
+and regenerate standalone Python programs if you use the new syntax.
+Existing plain and structured catches still work. A typed catch can
+select a named exception or an error code. The supplier reconciliation
+source on the main branch now uses a generator, so run it with 6.8 or later.
+
+See the [general-purpose programming lessons](../learn%20nexpro/README.md#general-purpose-programming-in-nexpro-68)
+for the new syntax in working examples.
+
 ## Upgrade to NexPro 6.0
 
 Install the [6.0 wheel and VSIX](https://github.com/probal2005/NexPro/releases/tag/v6.0.0)

@@ -1,0 +1,16 @@
+exception BadRow
+
+try
+    try
+        throw BadRow("missing SKU")
+    catch (error: BadRow)
+        say error["message"]
+        rethrow
+    finally
+        say "inner cleanup"
+    end
+catch (error)
+    say error["code"]
+finally
+    say "outer cleanup"
+end

@@ -1,0 +1,12 @@
+import "std/iter" as iterators
+import "std/json" as json
+
+generator function rows()
+    yield 4
+    yield null
+end
+
+stream = rows()
+say json.stringify(iterators.next(stream))
+say json.stringify(iterators.next(stream))
+say json.stringify(iterators.next(stream))

@@ -697,3 +697,65 @@ returns repeated keys in first-seen order. A missing key raises
 
 See the [supplier reconciliation program](../examples/supplier-reconciliation/)
 for a complete workflow.
+
+## General-purpose programming in NexPro 6.8
+
+### Scope and function calls
+
+Use `pass` for an explicit no-op. Inside a function, `global name = value`
+writes to the current module's global scope. Ordinary assignment still
+writes to the local scope. Recursive functions should include a base case.
+
+A function can end its parameters with `*args` and `**kwargs`. These names
+receive extra positional values as a list and extra named values as a
+dictionary. At a call, unpack a list or tuple with `*` and a text-keyed
+dictionary with `**`. A duplicate named value raises an error.
+
+A nested named function captures the enclosing scope and can be returned
+or passed to another function. Add `decorated by wrapper` after the function
+signature to apply a function that accepts the original and returns a
+callable. Multiple decorators are applied from right to left.
+
+### Collections and iteration
+
+Tuple literals use `(left, right)`, `(only,)`, or `()`. Destructuring accepts
+lists and tuples. Sets created with `std/set.new` keep unique hashable
+values in insertion order. `std/collections` adds counting, a minimum
+heap, a double-ended queue, and default-value lookup. Dictionaries
+preserve insertion order.
+
+Use `generator function rows()` and `yield value` for lazy production.
+Iterate with `for` or use `std/iter.next` to get a dictionary with `done`
+and `value`. Exhaustion sets `done` to true even though a yielded value
+can also be `null`. A generator may omit its return annotation or use
+`iterator`. Call `std/iter.close` when leaving a generator early and cleanup
+is required. Generator cleanup blocks cannot yield.
+
+### Classes and interfaces
+
+Declare a class with `class Name ... end`. Methods are declared with
+`function` and take `self` as their first required parameter. The constructor
+method is named `init`. Calling the class creates an object and calls its
+constructor if present. Reading a method from an object returns a bound
+function. Use underscore-prefixed names for members accessible only
+during methods of their declaring class on that instance.
+
+Use `extends Base` for single inheritance. An `abstract name` entry requires
+a method implementation before a class can be instantiated. An interface
+uses `interface Name` and one or more `method name` declarations. Use
+`implements Name` after the class name or base class to require those
+public methods. A class may list multiple interfaces. Interface contracts
+check method names at construction and accept implementations in type
+annotations.
+
+### Typed exception handling
+
+Declare `exception BadRow` and use `throw BadRow("message")`. Use
+`catch (error: BadRow)` for the declared code, a built-in selector such as
+`ZeroDivisionError`, or a string such as `"missing_key"` for an exact code.
+Handlers are tried in order. Put an untyped catch last. Use `rethrow`
+inside a handler to propagate the active error. `finally` runs when
+leaving the protected block, including by return or an error. Existing
+structured and plain catches still work.
+
+[Learn NexPro examples](../learn%20nexpro/README.md#general-purpose-programming-in-nexpro-68)

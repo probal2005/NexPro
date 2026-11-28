@@ -63,6 +63,7 @@ from nexpro.ast import (
     Program,
     Expression,
     Assign,
+    Pass, GlobalAssign, Spread,
     Destructure,
     Variable,
     String,
@@ -70,7 +71,7 @@ from nexpro.ast import (
     Say,
     Binary,
     Call,
-    Function,
+    Function, Class, Interface,
     Record,
     Return,
     Unary,
@@ -80,7 +81,7 @@ from nexpro.ast import (
     While,
     Match,
     Index,
-    ListLiteral,
+    ListLiteral, TupleLiteral, Yield,
     ListComprehension,
     DictionaryComprehension,
     Interpolation,
@@ -92,7 +93,7 @@ from nexpro.ast import (
     Slice,
     Assert,
     Try,
-    Throw,
+    Throw, Rethrow, ExceptionDeclaration,
     For,
     Break,
     Continue,
@@ -116,6 +117,8 @@ class Parser:
         self.current = self.tokens[0]
         self.type_aliases = {}
         self.annotation_users = []
+        self.in_generator = False
+        self.catch_depth = 0
 
     # ==========================================================
     # Navigation
@@ -254,7 +257,17 @@ class Parser:
             return self.locate(self.list_expression(), token)
 
         if self.match(LPAREN):
+            if self.match(RPAREN):
+                return self.locate(TupleLiteral([]), token)
             node = self.expression()
+            if self.match(COMMA):
+                elements = [node]
+                while not self.check(RPAREN):
+                    elements.append(self.expression())
+                    if not self.match(COMMA):
+                        break
+                self.expect(RPAREN, "Expected ')' after tuple")
+                return self.locate(TupleLiteral(elements), token)
             self.expect(RPAREN, "Expected ')'")
             return node
 
@@ -462,30 +475,36 @@ class Parser:
         self.advance()
         return name, self.expression()
 
-    def call(self, name, namespace=None):
+    def call(self, name, namespace=None, receiver=None):
         arguments = []
-        named = {}
+        named = []
+        keys = set()
         if not self.check(RPAREN):
             while True:
                 token = self.current
-                if self.check(IDENTIFIER) and self.peek().type == ASSIGN:
+                if self.match(POWER):
+                    named.append((None, self.expression()))
+                elif self.check(IDENTIFIER) and self.peek().type == ASSIGN:
                     self.advance()
                     self.advance()
-                    if token.value in named:
+                    if token.value in keys:
                         raise ParserError(
                             f"Duplicate named argument '{token.value}'", token.line, token.column, self.filename
                         )
-                    named[token.value] = self.expression()
+                    keys.add(token.value)
+                    named.append((token.value, self.expression()))
                 else:
                     if named:
                         raise ParserError(
                             "Positional arguments must precede named arguments", token.line, token.column, self.filename
                         )
-                    arguments.append(self.expression())
+                    unpack = self.match(STAR)
+                    value = self.expression()
+                    arguments.append(Spread(value) if unpack else value)
                 if not self.match(COMMA):
                     break
         self.expect(RPAREN, "Expected ')' after arguments")
-        return Call(name, arguments, namespace, tuple(named.items()))
+        return Call(name, arguments, namespace, tuple(named), receiver)
 
     def lambda_expression(self):
         parameters = []
@@ -534,14 +553,31 @@ class Parser:
             return name, tuple(args), self.match(QUESTION)
         return name + "?" if self.match(QUESTION) else name
 
-    def function(self, *, record=False):
+    def function(self, *, record=False, nested=False, generator=False):
         name = self.expect(IDENTIFIER, "Expected record name" if record else "Expected function name")
         self.expect(LPAREN, "Expected '(' after function name")
+        variadic = keyword_rest = None
         parameters = []
         defaults = []
         annotations = {}
         if not self.check(RPAREN):
             while True:
+                if not record and self.match(STAR, POWER):
+                    marker = self.previous()
+                    rest = self.expect(IDENTIFIER, "Expected a rest parameter name")
+                    if rest.value in parameters or rest.value == variadic:
+                        raise ParserError("Duplicate rest parameter", rest.line, rest.column, self.filename)
+                    if marker.type == STAR:
+                        variadic = rest.value
+                        if self.match(COMMA):
+                            self.expect(POWER, "Only **kwargs may follow *args")
+                            tail = self.expect(IDENTIFIER, "Expected a keyword rest parameter name")
+                            if tail.value in parameters or tail.value == variadic:
+                                raise ParserError("Duplicate rest parameter", tail.line, tail.column, self.filename)
+                            keyword_rest = tail.value
+                    else:
+                        keyword_rest = rest.value
+                    break
                 parameter = self.expect(IDENTIFIER, "Expected parameter name")
                 if parameter.value in parameters:
                     raise ParserError(
@@ -587,9 +623,29 @@ class Parser:
             return declaration
 
         return_type = self.type_annotation() if self.match(ARROW) else None
-        body = self.block(END, in_function=True)
+        if generator and return_type not in (None, "iterator"):
+            raise ParserError("A generator returns an iterator", name.line, name.column, self.filename)
+        decorators = []
+        if self.check(IDENTIFIER) and self.current.value == "decorated" and self.peek().value == "by":
+            self.advance()
+            self.advance()
+            decorators.append(self.expression())
+            while self.match(COMMA):
+                decorators.append(self.expression())
+        previous = self.in_generator, self.catch_depth
+        self.in_generator = generator
+        self.catch_depth = 0
+        try:
+            body = self.block(END, in_function=True)
+        finally:
+            self.in_generator, self.catch_depth = previous
         self.expect(END, "Expected 'end' after function body")
         declaration = Function(name.value, parameters, body, defaults, annotations, return_type)
+        declaration.variadic = variadic
+        declaration.keyword_rest = keyword_rest
+        declaration.nested = nested
+        declaration.generator = generator
+        declaration.decorators = decorators
         self.annotation_users.append(declaration)
         return declaration
 
@@ -606,9 +662,16 @@ class Parser:
                 pending.extend(vars(value).values())
         return False
 
-    def block(self, *terminators, in_function, in_loop=False):
+    def contextual(self, name):
+        return self.check(IDENTIFIER) and self.current.value == name and self.peek().type not in (
+            ASSIGN, DOT, LBRACKET, LPAREN, QUESTION,
+        )
+
+    def block(self, *terminators, in_function, in_loop=False, allow_finally=False):
         body = []
         while not self.is_end() and self.current.type not in terminators:
+            if allow_finally and self.contextual("finally"):
+                break
             body.append(self.statement(in_function=in_function, in_loop=in_loop))
         return body
 
@@ -688,7 +751,74 @@ class Parser:
         self.annotation_users.append(node)
         return node
 
+    def qualified_type_name(self):
+        name = self.expect(IDENTIFIER, "Expected a type name").value
+        if self.match(DOT):
+            name += "." + self.expect(IDENTIFIER, "Expected a type name after '.'").value
+        return name
+
+    def interface_declaration(self):
+        name = self.expect(IDENTIFIER, "Expected an interface name")
+        methods = []
+        while not self.check(END) and not self.is_end():
+            token = self.expect(IDENTIFIER, "Expected 'method' in interface")
+            if token.value != "method":
+                raise ParserError("Expected 'method' in interface", token.line, token.column, self.filename)
+            method = self.expect(IDENTIFIER, "Expected an interface method name")
+            if method.value.startswith("_") or method.value in methods:
+                raise ParserError("Interface methods must be public and unique",
+                                  method.line, method.column, self.filename)
+            methods.append(method.value)
+        self.expect(END, "Expected 'end' after interface")
+        return Interface(name.value, methods)
+
+    def class_declaration(self):
+        name = self.expect(IDENTIFIER, "Expected a class name")
+        parent = None
+        if self.check(IDENTIFIER) and self.current.value == "extends":
+            self.advance()
+            parent = self.qualified_type_name()
+        interfaces = []
+        if self.check(IDENTIFIER) and self.current.value == "implements":
+            self.advance()
+            interfaces.append(self.qualified_type_name())
+            while self.match(COMMA):
+                interfaces.append(self.qualified_type_name())
+        methods = []
+        abstract = []
+        names = set()
+        while not self.check(END) and not self.is_end():
+            token = self.current
+            if self.check(IDENTIFIER) and self.current.value == "abstract":
+                self.advance()
+                member = self.expect(IDENTIFIER, "Expected an abstract method name").value
+                abstract.append(member)
+            else:
+                self.expect(FUNCTION, "Expected a method or abstract declaration")
+                method = self.locate(self.function(), token)
+                member = method.name
+                if not method.parameters or method.parameters[0] != "self" or len(method.defaults) == len(method.parameters):
+                    raise ParserError("A method needs 'self' as its first required parameter",
+                                      token.line, token.column, self.filename)
+                if method.decorators:
+                    raise ParserError("Decorate a function outside the class declaration",
+                                      token.line, token.column, self.filename)
+                methods.append(method)
+            if member in names:
+                raise ParserError(f"Duplicate method '{member}'", token.line, token.column, self.filename)
+            names.add(member)
+        self.expect(END, "Expected 'end' after class")
+        return Class(name.value, parent, methods, abstract, interfaces)
+
     def parse_statement(self, in_function, top_level, in_loop):
+        if top_level and self.check(IDENTIFIER) and self.current.value == "interface" and self.peek().type == IDENTIFIER:
+            self.advance()
+            return self.interface_declaration()
+
+        if top_level and self.check(IDENTIFIER) and self.current.value == "class" and self.peek().type == IDENTIFIER:
+            self.advance()
+            return self.class_declaration()
+
         if top_level and self.check(IDENTIFIER) and self.current.value == "record" and self.peek().type == IDENTIFIER:
             self.advance()
             return self.function(record=True)
@@ -700,8 +830,13 @@ class Parser:
                 names.append(self.expect(IDENTIFIER, "Expected an exported name").value)
             return Export(names)
 
-        if top_level and self.match(FUNCTION):
-            return self.function()
+        if (top_level or in_function) and self.check(IDENTIFIER) and self.current.value == "generator" and self.peek().type == FUNCTION:
+            self.advance()
+            self.advance()
+            return self.function(nested=in_function, generator=True)
+
+        if (top_level or in_function) and self.match(FUNCTION):
+            return self.function(nested=in_function)
 
         if top_level and self.match(IMPORT):
             path = self.expect(STRING, "Expected a quoted module path")
@@ -731,16 +866,47 @@ class Parser:
                 else_body = [self.locate(If(branch_condition, branch_body, else_body), keyword)]
             return If(condition, then_body, else_body)
 
+        if top_level and self.check(IDENTIFIER) and self.current.value == "exception" and self.peek().type == IDENTIFIER:
+            self.advance()
+            name = self.expect(IDENTIFIER, "Expected an exception name")
+            return ExceptionDeclaration(name.value)
+
         if self.match(TRY):
-            body = self.block(CATCH, END, in_function=in_function, in_loop=in_loop)
-            self.expect(CATCH, "Expected 'catch' after try block")
-            structured = self.match(LPAREN)
-            error_name = self.expect(IDENTIFIER, "Expected an error variable after 'catch'")
-            if structured:
-                self.expect(RPAREN, "Expected ')' after the structured error variable")
-            handler = self.block(END, in_function=in_function, in_loop=in_loop)
-            self.expect(END, "Expected 'end' after catch block")
-            return Try(body, error_name.value, handler, structured)
+            body = self.block(CATCH, END, in_function=in_function, in_loop=in_loop, allow_finally=True)
+            handlers = []
+            cleanup = None
+            while self.match(CATCH):
+                if handlers and handlers[-1][0] is None:
+                    token = self.previous()
+                    raise ParserError("A catch-all must be the last handler", token.line, token.column, self.filename)
+                code = None
+                structured = self.match(LPAREN)
+                error_name = self.expect(IDENTIFIER, "Expected an error variable after 'catch'").value
+                if structured:
+                    if self.match(COLON):
+                        token = self.current
+                        if not self.match(STRING, IDENTIFIER):
+                            self.expect(IDENTIFIER, "Expected an exception type or error code")
+                        code = token.value
+                    self.expect(RPAREN, "Expected ')' after the structured error variable")
+                self.catch_depth += 1
+                try:
+                    handler = self.block(CATCH, END, in_function=in_function, in_loop=in_loop, allow_finally=True)
+                finally:
+                    self.catch_depth -= 1
+                handlers.append((code, error_name, structured, handler))
+            if self.contextual("finally"):
+                self.advance()
+                previous = self.in_generator
+                self.in_generator = False
+                try:
+                    cleanup = self.block(END, in_function=in_function, in_loop=in_loop)
+                finally:
+                    self.in_generator = previous
+            if not handlers and cleanup is None:
+                self.expect(CATCH, "Expected 'catch' or 'finally' after try block")
+            self.expect(END, "Expected 'end' after try block")
+            return Try(body, handlers, cleanup)
 
         if self.match(THROW):
             first = self.expression()
@@ -765,6 +931,22 @@ class Parser:
         if self.check(IDENTIFIER):
             token = self.current
             following = self.peek()
+            if token.value == "rethrow" and self.catch_depth and (
+                following.line > token.line or following.type in (END, ELSE, ELIF, EOF)
+            ):
+                self.advance()
+                return Rethrow()
+            if token.value == "yield" and self.in_generator and following.type != ASSIGN:
+                self.advance()
+                return Yield(self.expression())
+            if token.value == "pass" and following.type not in (ASSIGN, DOT, LBRACKET, LPAREN, QUESTION):
+                self.advance()
+                return Pass()
+            if token.value == "global" and following.type == IDENTIFIER:
+                self.advance()
+                name = self.expect(IDENTIFIER, "Expected global variable name")
+                self.expect(ASSIGN, "Expected '=' after global variable name")
+                return GlobalAssign(name.value, self.expression())
             if token.value == "match" and following.type not in (EOF, ASSIGN, DOT, QUESTION):
                 position = self.position
                 self.advance()
@@ -846,7 +1028,8 @@ class Parser:
                 self.expect(ASSIGN, "Expected '=' after type alias")
                 if name.value in self.type_aliases or name.value in (
                     "integer", "float", "boolean", "string", "list", "dictionary", "record",
-                    "decimal", "date", "queue", "linked_list",
+                    "decimal", "date", "queue", "linked_list", "tuple", "set", "iterator",
+                    "heap", "deque", "exception", "object", "class", "interface",
                 ):
                     raise ParserError("Type alias name is reserved or already declared", name.line, name.column, self.filename)
                 self.type_aliases[name.value] = self.type_annotation(), name
@@ -854,9 +1037,9 @@ class Parser:
                 statements.append(self.statement(top_level=True))
 
         for statement in statements:
-            if isinstance(statement, Record) and statement.name in self.type_aliases:
+            if isinstance(statement, (Record, Class, Interface)) and statement.name in self.type_aliases:
                 _, name = self.type_aliases[statement.name]
-                raise ParserError("Type alias conflicts with a record name", name.line, name.column, self.filename)
+                raise ParserError("Type alias conflicts with a record or class name", name.line, name.column, self.filename)
         self.resolve_type_aliases()
         return Program(statements)
 
@@ -886,6 +1069,9 @@ class Parser:
                 bracket = self.previous()
             if bracket.type == DOT:
                 name = self.expect(IDENTIFIER, "Expected field name")
+                if not optional and self.match(LPAREN):
+                    node = self.locate(self.call(name.value, receiver=node), bracket)
+                    continue
                 member = OptionalMember if optional else Member
                 node = self.locate(member(node, name.value), bracket)
                 continue

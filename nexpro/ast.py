@@ -56,6 +56,21 @@ class Assign(Statement):
 # Say Statement
 # ==========================================================
 
+class Pass(Statement):
+    pass
+
+
+class GlobalAssign(Statement):
+    def __init__(self, name, value):
+        self.name = name
+        self.value = value
+
+
+class Spread(Expression):
+    def __init__(self, value):
+        self.value = value
+
+
 class Destructure(Statement):
     def __init__(self, names, value):
         self.names = names
@@ -121,8 +136,28 @@ class Function(Statement):
         self.parameters = parameters
         self.defaults = defaults
         self.parameter_types = parameter_types or {}
+        self.variadic = None
+        self.keyword_rest = None
+        self.nested = False
+        self.decorators = []
+        self.generator = False
         self.return_type = return_type
         self.body = body
+
+
+class Interface(Statement):
+    def __init__(self, name, methods):
+        self.name = name
+        self.methods = methods
+
+
+class Class(Statement):
+    def __init__(self, name, parent, methods, abstract, interfaces=()):
+        self.name = name
+        self.parent = parent
+        self.methods = methods
+        self.abstract = abstract
+        self.interfaces = interfaces
 
 
 class Record(Function):
@@ -133,11 +168,12 @@ class Record(Function):
 
 
 class Call(Expression, Statement):
-    def __init__(self, name, arguments, namespace=None, named_arguments=()):
+    def __init__(self, name, arguments, namespace=None, named_arguments=(), receiver=None):
         self.name = name
         self.arguments = arguments
         self.named_arguments = named_arguments
         self.namespace = namespace
+        self.receiver = receiver
 
 
 class Return(Statement):
@@ -178,6 +214,16 @@ class While(Statement):
     def __init__(self, condition, body):
         self.condition = condition
         self.body = body
+
+
+class TupleLiteral(Expression):
+    def __init__(self, elements):
+        self.elements = elements
+
+
+class Yield(Statement):
+    def __init__(self, value):
+        self.value = value
 
 
 class ListLiteral(Expression):
@@ -295,11 +341,19 @@ class Slice(Expression):
 
 
 class Try(Statement):
-    def __init__(self, body, error_name, handler, structured=False):
+    def __init__(self, body, handlers, cleanup=None):
         self.body = body
-        self.error_name = error_name
-        self.handler = handler
-        self.structured = structured
+        self.handlers = handlers
+        self.cleanup = cleanup
+
+
+class ExceptionDeclaration(Statement):
+    def __init__(self, name):
+        self.name = name
+
+
+class Rethrow(Statement):
+    pass
 
 
 class Throw(Statement):

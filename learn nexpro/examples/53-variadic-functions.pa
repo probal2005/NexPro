@@ -1,0 +1,6 @@
+function total(first, *extras, **options)
+    return first + sum(extras) + (options?["bonus"] ?? 0)
+end
+
+say total(*(2, 3, 4), **{"bonus": 5})
+say total(4)

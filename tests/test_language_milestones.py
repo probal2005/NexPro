@@ -546,3 +546,177 @@ say json.stringify([pair[1]["n"] for pair in joined["matches"]])
 say json.stringify([row["sku"] for row in joined["left_only"]])
 say json.stringify([row["code"] for row in joined["right_only"]])
 """, '["A"]\n[1, 2]\n["Z"]\n["B"]\n')
+
+
+def test_phase_one_global_recursion_rest_bindings_and_decorators():
+    check_runtimes("""
+visits = 0
+function walk(n)
+    global visits = visits + 1
+    if n == 0
+        return 0
+    end
+    return n + walk(n - 1)
+end
+
+function lift(original)
+    function wrapper(*args, **kwargs)
+        return original(*args, **kwargs) + 1
+    end
+    return wrapper
+end
+function count(x, *extras, **options) decorated by lift
+    return x + sum(extras) + options["bonus"]
+end
+function outer(start)
+    function count(n = 1)
+        if n <= 0
+            return start
+        end
+        return count(n - 1) + 1
+    end
+    return count
+end
+if false
+    say "unexpected"
+else
+    pass
+end
+say walk(3)
+say visits
+say count(*[2, 3, 4], **{"bonus": 5})
+inner = outer(10)
+say inner()
+try
+    count(2, bonus = 3, **{"bonus": 4})
+catch (error)
+    say error["message"]
+end
+""", "6\n4\n15\n11\nDuplicate named argument 'bonus'\n")
+
+
+def test_phase_one_collections_and_lazy_iteration():
+    check_runtimes("""
+import "std/collections" as groups
+import "std/set" as sets
+import "std/iter" as iterators
+import "std/json" as json
+
+[first, second] = ("A", "B")
+say type_of((first,))
+say json.stringify([value for value in sets.union(sets.new(["B", "A", "B"]), sets.new(["C"]))])
+say json.stringify(groups.count([first, second, first]))
+heap = groups.heap([7, 4])
+groups.push(heap, 1)
+say groups.pop(heap)
+queue = groups.deque([2])
+groups.append_left(queue, 1)
+groups.append(queue, 3)
+say groups.pop_left(queue)
+say groups.pop_right(queue)
+say groups.get_default({}, "x", 8)
+generator function rows(maximum) -> iterator
+    say "started"
+    for index in range(maximum)
+        if index == 1
+            continue
+        end
+        yield (index, index + 1)
+    end
+end
+stream = rows(3)
+say "created"
+for [left, right] in stream
+    say left + right
+end
+say json.stringify(iterators.next(stream))
+""", 'tuple\n["B", "A", "C"]\n{"A": 2, "B": 1}\n1\n1\n3\n8\ncreated\nstarted\n1\n5\n{"done": true, "value": null}\n')
+
+
+def test_phase_one_class_dispatch_inheritance_and_privacy():
+    check_runtimes("""
+import "shapes.pa" as shapes
+class Box extends shapes.Shape
+    function area(self)
+        return self.side * self.side
+    end
+    function report(self)
+        self._label = "box"
+        return self._label
+    end
+end
+function calculate(shape: shapes.Measured)
+    return shape.area()
+end
+box = Box(4)
+say calculate(box)
+say Box(5).area()
+say box.report()
+method = box.area
+say method()
+try
+    say box._label
+catch (error)
+    say error["code"]
+end
+try
+    shapes.Shape(2)
+catch (error)
+    say error["code"]
+end
+""", "16\n25\nbox\n16\nprivate_member\nabstract_class\n", modules={"shapes.pa": """
+export Shape, Measured
+interface Measured
+    method area
+end
+class Shape implements Measured
+    abstract area
+    function init(self, size)
+        self.side = size
+    end
+end
+"""})
+
+
+def test_phase_one_typed_exception_order_rethrow_and_cleanup():
+    check_runtimes("""
+import "std/iter" as iterators
+import "std/json" as json
+exception BadRow
+function check()
+    try
+        try
+            throw BadRow("bad row")
+        catch (error: ZeroDivisionError)
+            say "wrong handler"
+        catch (error: BadRow)
+            say error["message"]
+            rethrow
+        finally
+            say "inner cleanup"
+        end
+    catch (error)
+        return error["code"]
+    finally
+        say "outer cleanup"
+    end
+end
+say check()
+generator function rows()
+    try
+        yield null
+        yield 2
+    finally
+        say "iterator cleanup"
+    end
+end
+stream = rows()
+say json.stringify(iterators.next(stream))
+iterators.close(stream)
+say json.stringify(iterators.next(stream))
+try
+    say 1 / 0
+catch (error: "division_by_zero")
+    say error["code"]
+end
+""", 'bad row\ninner cleanup\nouter cleanup\nBadRow\n{"done": false, "value": null}\niterator cleanup\n{"done": true, "value": null}\ndivision_by_zero\n')

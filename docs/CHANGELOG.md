@@ -4,6 +4,15 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v6.8.0
+
+- Completed the 6.1–6.8 roadmap in one language release.
+- Added explicit global assignment, pass, variadic arguments and unpacking, nested functions, and decorators.
+- Added tuples, deterministic sets, counters, heaps, deques, default lookup, iterators, and generators.
+- Added classes, methods, constructors, single inheritance, explicit interfaces, abstract methods, and private members.
+- Added named exception constructors, ordered typed catches, rethrow, and finally.
+- Added eight Learn NexPro lessons and updated Supplier Reconciliation to use a generator, a set, and a nested variadic helper.
+
 ## NexPro 6.0 repository updates
 
 - Added ten advanced projects with editable live demos and documented samples.

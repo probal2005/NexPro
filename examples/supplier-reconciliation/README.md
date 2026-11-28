@@ -1,6 +1,6 @@
 # Supplier reconciliation
 
-This NexPro 6.0 example validates supplier and stock catalog CSVs, joins
+This NexPro 6.8 example validates supplier and stock catalog CSVs, joins
 them by SKU, and reports accepted IDs, rejected rows with reasons, and
 unmatched SKUs. Its decimal total includes invoices and subtracts credit
 notes. The report also identifies overdue matched rows.

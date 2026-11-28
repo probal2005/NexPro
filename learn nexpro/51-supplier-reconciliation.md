@@ -1,8 +1,8 @@
 # 51. Capstone — reconcile supplier CSVs
 
-[← Previous lesson](50-table-joins.md) · [Course index](README.md) · [Advanced project lab](advanced-project-lab.md)
+[← Previous lesson](50-table-joins.md) · [Course index](README.md) · [Advanced project lab](advanced-project-lab.md) · [Next lesson →](52-scope-recursion.md)
 
-A reconciliation report separates rows that match a catalog from rows that need review. In this example, the supplier file contains invoices and credit notes, and the stock catalog identifies known SKUs.
+A reconciliation report separates rows that match a catalog from rows that need review. In this example, the supplier file contains invoices and credit notes, and the stock catalog identifies known SKUs. The current source uses NexPro 6.8 generators, sets, and a nested variadic helper.
 
 ## Follow the data
 

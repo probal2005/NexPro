@@ -235,15 +235,23 @@ def _extended_arithmetic(symbol, left, right):
     return result
 
 
-def _argument_scope(name, parameters, default_count, arguments, named):
+def _argument_scope(name, parameters, default_count, arguments, named, variadic=None, keyword_rest=None):
     maximum = len(parameters)
     minimum = maximum - default_count
-    if len(arguments) > maximum or (not named and len(arguments) < minimum):
+    if (variadic is None and len(arguments) > maximum) or (not named and len(arguments) < minimum):
         expected = str(maximum) if minimum == maximum else f"{minimum} to {maximum}"
         raise ValueError(f"Function '{name}' expects {expected} argument(s), got {len(arguments)}")
     scope = dict(zip(parameters, arguments))
+    if variadic is not None:
+        scope[variadic] = list(arguments[maximum:])
+    extra = {}
+    if keyword_rest is not None:
+        scope[keyword_rest] = extra
     for argument, value in named.items():
         if argument not in parameters:
+            if keyword_rest is not None:
+                extra[argument] = value
+                continue
             raise ValueError(f"Function '{name}' has no parameter '{argument}'")
         if argument in scope:
             raise ValueError(f"Function '{name}' got multiple values for '{argument}'")
@@ -252,6 +260,25 @@ def _argument_scope(name, parameters, default_count, arguments, named):
         if parameter not in scope:
             raise ValueError(f"Function '{name}' is missing required argument '{parameter}'")
     return scope
+
+
+def _spread_positionals(value):
+    if not isinstance(value, (list, tuple)):
+        raise TypeError("Positional unpacking needs a list or tuple.")
+    return list(value)
+
+
+def _spread_keywords(value):
+    if type(value) is not dict or any(type(key) is not str for key in value):
+        raise TypeError("Named unpacking needs a dictionary with text keys.")
+    return value
+
+
+def _add_named(result, items):
+    for name, value in items:
+        if name in result:
+            raise ValueError(f"Duplicate named argument '{name}'")
+        result[name] = value
 
 
 def _call_builtin(name, function, arguments, named):

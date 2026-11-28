@@ -1,0 +1,13 @@
+class Counter
+    function init(self, start)
+        self.value = start
+    end
+    function add(self, step)
+        self.value = self.value + step
+        return self.value
+    end
+end
+
+counter = Counter(10)
+say counter.add(3)
+say counter.add(2)

@@ -1,0 +1,13 @@
+function add_one(original)
+    function wrapped(*args, **kwargs)
+        return original(*args, **kwargs) + 1
+    end
+    return wrapped
+end
+
+function twice(n) decorated by add_one
+    return n * 2
+end
+
+say twice(3)
+say twice(n = 4)

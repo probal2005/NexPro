@@ -1,0 +1,11 @@
+import "std/set" as sets
+import "std/collections" as collections
+import "std/json" as json
+
+[left, right] = ("A", "B")
+say json.stringify(collections.count([left, right, left]))
+say len(sets.new([left, right, left]))
+heap = collections.heap([6, 2, 9])
+say collections.pop(heap)
+queue = collections.deque([1, 2])
+say collections.pop_left(queue)
