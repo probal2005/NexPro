@@ -251,14 +251,11 @@ def _expression(node, lines, indent, allow_missing=False):
     elif isinstance(node, Binary):
         left = _expression(node.left, lines, indent)
         right = _expression(node.right, lines, indent)
-        if node.operator in ("//", "%", "**"):
-            value = f"_extended_arithmetic({node.operator!r}, {left}, {right})"
-        else:
-            value = f"{left} {node.operator} {right}"
+        helper = "_extended_arithmetic" if node.operator in ("//", "%", "**") else "_binary_value"
+        value = f"{helper}({node.operator!r}, {left}, {right})"
     elif isinstance(node, Unary):
         operand = _expression(node.operand, lines, indent)
-        operator = "not " if node.operator == "not" else node.operator
-        value = f"{operator}{operand}"
+        value = f"not {operand}" if node.operator == "not" else f"_unary_number({node.operator!r}, {operand})"
     elif isinstance(node, Interpolation):
         parts = [repr(part) if isinstance(part, str) else
                  f"_display_text({_expression(part, lines, indent)})" for part in node.parts]

@@ -3,7 +3,6 @@ NexPro Interpreter
 Version 0.3.0
 """
 
-import operator
 
 from nexpro.ast import (
     Program,
@@ -49,21 +48,7 @@ from nexpro.data_builtins import DATA_BUILTINS, _argument_scope, _call_builtin, 
 from nexpro.errors import EXECUTION_ERRORS
 from nexpro.errors import RuntimeError as NexProRuntimeError
 from nexpro.runtime import Runtime
-from nexpro.standard import STANDARD_MODULES, _FunctionValue, _bindings, _display_text, _Record, _read_index, _optional_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
-
-
-BINARY_OPERATORS = {
-    "+": operator.add,
-    "-": operator.sub,
-    "*": operator.mul,
-    "/": operator.truediv,
-    "==": operator.eq,
-    "!=": operator.ne,
-    "<": operator.lt,
-    "<=": operator.le,
-    ">": operator.gt,
-    ">=": operator.ge,
-}
+from nexpro.standard import STANDARD_MODULES, _FunctionValue, _bindings, _display_text, _binary_value, _unary_number, _Record, _read_index, _optional_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
 
 
 class _ReturnFromFunction(Exception):
@@ -310,7 +295,7 @@ class Interpreter:
             value = self.visit(node.operand)
             if node.operator == "not":
                 return not value
-            return -value if node.operator == "-" else +value
+            return _unary_number(node.operator, value)
 
         raise Exception(f"Unknown node: {type(node)}")
 
@@ -427,7 +412,7 @@ class Interpreter:
 
         if node.operator in ("//", "%", "**"):
             return _extended_arithmetic(node.operator, left, right)
-        return BINARY_OPERATORS[node.operator](left, right)
+        return _binary_value(node.operator, left, right)
 
     def get_module(self, namespace):
         if namespace not in self.aliases:

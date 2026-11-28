@@ -3,11 +3,14 @@
 import csv
 import json
 import math
+import operator
 import re
 import statistics
 import sys
 from collections import deque
 from io import StringIO
+from datetime import date, timedelta
+from decimal import Context, Decimal, Inexact, ROUND_HALF_EVEN, ROUND_HALF_UP, localcontext
 
 
 class _CodedError(ValueError):
@@ -41,7 +44,7 @@ def _error_record(code, message, location, details=None):
 
 _TYPE_NAMES = {
     type(None): "null", bool: "boolean", int: "integer", float: "float",
-    str: "string", list: "list", dict: "dictionary",
+    str: "string", list: "list", dict: "dictionary", Decimal: "decimal", date: "date",
 }
 RECORD_FIELD_TYPES = frozenset((*_TYPE_NAMES.values(), "queue", "linked_list", "record"))
 
@@ -363,6 +366,78 @@ def _to_int(*args):
         return int(*args)
     except ValueError as error:
         raise _CodedError("invalid_integer", str(error)) from error
+
+
+_BINARY_OPERATORS = {
+    "+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv,
+    "==": operator.eq, "!=": operator.ne, "<": operator.lt, "<=": operator.le,
+    ">": operator.gt, ">=": operator.ge,
+}
+
+
+def _binary_value(symbol, left, right):
+    if type(left) is Decimal or type(right) is Decimal:
+        if type(left) not in (Decimal, int) or type(right) not in (Decimal, int):
+            raise TypeError("Decimal operations require decimal or integer operands.")
+        if symbol not in _BINARY_OPERATORS:
+            raise TypeError(f"{symbol} is unavailable for decimal operands.")
+        with localcontext(Context(prec=34, Emin=-999, Emax=999)) as context:
+            context.traps[Inexact] = True
+            return _BINARY_OPERATORS[symbol](left, right)
+    return _BINARY_OPERATORS[symbol](left, right)
+
+
+def _unary_number(symbol, value):
+    if type(value) is Decimal:
+        return value.copy_negate() if symbol == "-" else value
+    return -value if symbol == "-" else +value
+
+
+def _decimal_parse(text):
+    if not isinstance(text, str):
+        raise TypeError("Decimal parsing requires text.")
+    text = text.strip()
+    if not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)", text):
+        raise ValueError("Expected finite decimal text.")
+    if sum(char.isdigit() for char in text) > 34:
+        raise ValueError("Decimal input supports up to 34 digits.")
+    return Decimal(text)
+
+
+def _decimal_round(value, places, mode="half_even"):
+    if type(value) is not Decimal or type(places) is not int or not 0 <= places <= 34:
+        raise TypeError("Rounding needs a decimal and 0–34 decimal places.")
+    if mode not in ("half_even", "half_up"):
+        raise ValueError("Rounding mode must be half_even or half_up.")
+    rounding = ROUND_HALF_EVEN if mode == "half_even" else ROUND_HALF_UP
+    with localcontext(Context(prec=34, Emin=-999, Emax=999)):
+        return value.quantize(Decimal(1).scaleb(-places), rounding=rounding)
+
+
+def _decimal_format(value):
+    if type(value) is not Decimal:
+        raise TypeError("Expected a decimal value.")
+    return format(value, "f")
+
+
+def _date_parse(text):
+    if not isinstance(text, str):
+        raise TypeError("Date parsing requires text.")
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
+        raise ValueError("Expected an ISO date in YYYY-MM-DD form.")
+    return date.fromisoformat(text)
+
+
+def _date_add_days(value, days):
+    if type(value) is not date or type(days) is not int:
+        raise TypeError("Expected a date and an integer number of days.")
+    return value + timedelta(days=days)
+
+
+def _date_days_between(start, end):
+    if type(start) is not date or type(end) is not date:
+        raise TypeError("Expected two dates.")
+    return (end - start).days
 
 
 def _configure_stdio():
@@ -798,6 +873,8 @@ def _stats_count_by(items, key=None):
 
 
 STANDARD_MODULES = {
+    "std/decimal": {"parse": _decimal_parse, "round": _decimal_round, "format": _decimal_format},
+    "std/date": {"parse": _date_parse, "add_days": _date_add_days, "days_between": _date_days_between},
     "std/record": {"from_dict": _record_from_dict, "to_dict": _record_to_dict, "update": _record_update},
     "std/queue": {
         "new": _queue_new, "enqueue": _queue_enqueue, "dequeue": _queue_dequeue,
