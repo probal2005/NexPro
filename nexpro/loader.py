@@ -9,8 +9,15 @@ from nexpro.parser import Parser
 from nexpro.standard import STANDARD_MODULES
 
 
-def load_program(entry, read_source, filename_for=str):
+def package_scope(path):
+    if path.startswith("@pkg/"):
+        return "/".join(path.split("/", 2)[:2])
+    return ""
+
+
+def load_program(entry, read_source, filename_for=str, packages=None):
     """Resolve legacy imports within each scope and retain isolated modules."""
+    packages = packages or {}
     active = set()
     modules = {}
     parsed = {}
@@ -69,9 +76,14 @@ def load_program(entry, read_source, filename_for=str):
             imported.location = node.location
             return [imported]
 
-        if (
+        if module.startswith("pkg/"):
+            name = module.removeprefix("pkg/")
+            path = packages.get(package_scope(importer), {}).get(name)
+            if path is None or node.alias is None:
+                raise diagnostic(f"Use a declared local package with an alias: '{module}'")
+        elif (
             not module.endswith(".pa") or isabs(module) or "\\" in module
-            or ":" in module or "\0" in module or path.startswith("../")
+            or ":" in module or "\0" in module or path.startswith("../") or package_scope(importer) != package_scope(path)
         ):
             raise diagnostic("Expected a relative .pa module path inside the entry directory")
         if path in active:

@@ -10,11 +10,11 @@ from nexpro.compiler import compile_program
 from nexpro.errors import NexProError, SourceError
 from nexpro.interpreter import Interpreter
 from nexpro.loader import load_program as load_modules
-from nexpro.project import find_project, init_project
+from nexpro.project import PackageGraph, find_project, init_project
 from nexpro.standard import _configure_stdio
 
 
-def load_program(path, output=None, project_root=None):
+def load_program(path, output=None, project_root=None, graph=None, collected=None):
     if path.suffix != ".pa":
         raise NexProError("NexPro source files must end with '.pa'")
     root = project_root or path.parent.resolve()
@@ -22,9 +22,9 @@ def load_program(path, output=None, project_root=None):
     destination = output.resolve() if output is not None else None
 
     def read_source(name):
-        source = root / name
+        source_root, source = graph.source_path(name) if graph is not None else (root, root / name)
         resolved = source.resolve()
-        if not resolved.is_relative_to(root):
+        if not resolved.is_relative_to(source_root):
             raise OSError("Module must stay inside the entry file's directory")
         if destination is not None and (
             resolved == destination or (
@@ -32,23 +32,28 @@ def load_program(path, output=None, project_root=None):
             )
         ):
             raise OSError("Output path must differ from every source path")
-        return source.read_text(encoding="utf-8")
+        text = source.read_text(encoding="utf-8")
+        if collected is not None:
+            collected[name] = text
+        return text
 
     def filename_for(name):
+        if graph is not None:
+            return str(graph.source_path(name)[1])
         if project_root is not None:
             return str(root / name)
         return str(path.parent / name)
 
-    return load_modules(entry, read_source, filename_for=filename_for)
+    return load_modules(entry, read_source, filename_for=filename_for, packages=graph.imports if graph else None)
 
 
-def run_file(filename, trace=None, project_root=None):
-    Interpreter(trace=trace).visit(load_program(Path(filename), project_root=project_root))
+def run_file(filename, trace=None, project_root=None, graph=None):
+    Interpreter(trace=trace).visit(load_program(Path(filename), project_root=project_root, graph=graph))
 
 
-def check_json(path, project_root=None):
+def check_json(path, project_root=None, graph=None):
     try:
-        load_program(path, project_root=project_root)
+        load_program(path, project_root=project_root, graph=graph)
     except (NexProError, OSError, UnicodeError, ValueError, RecursionError) as error:
         diagnostic = {"message": str(error)}
         if isinstance(error, SourceError):
@@ -71,10 +76,11 @@ def test_project():
     files = sorted(project.tests.rglob("test_*.pa"))
     if not files:
         raise NexProError(f"No test_*.pa files found in {project.tests}")
+    graph = PackageGraph(project) if project.dependencies else None
     failures = 0
     for path in files:
         try:
-            run_file(path, project_root=project.root)
+            run_file(path, project_root=project.root, graph=graph)
         except (NexProError, OSError, UnicodeError, ValueError, RecursionError) as error:
             failures += 1
             print(f"FAIL {path.relative_to(project.root)}\n{error}", file=sys.stderr)
@@ -100,6 +106,7 @@ def main(argv=None):
     compiler.add_argument("-o", "--output", type=Path, help="Output path (default: SOURCE.py)")
     initialize = commands.add_parser("init", help="Create a NexPro project")
     initialize.add_argument("directory", type=Path, nargs="?", default=Path("."))
+    commands.add_parser("deps", help="Show the local dependency graph")
     commands.add_parser("test", help="Run a project's NexPro tests")
     commands.add_parser("version", help="Show the NexPro version")
     commands.add_parser("debug-adapter", help="Start the VS Code debug adapter")
@@ -117,7 +124,10 @@ def main(argv=None):
         from nexpro.debug_adapter import serve_debug_adapter
         def load_for_debug(path):
             project = find_project(path.parent)
-            return load_program(path, project_root=project.root if project else None)
+            return load_program(
+                path, project_root=project.root if project else None,
+                graph=PackageGraph(project) if project and project.dependencies else None,
+            )
 
         serve_debug_adapter(load_for_debug)
         return 0
@@ -129,7 +139,15 @@ def main(argv=None):
             return 0
         if args.command == "test":
             return test_project()
+        if args.command == "deps":
+            project = find_project()
+            if not project:
+                raise NexProError("Run nexpro deps inside a NexPro project")
+            graph = PackageGraph(project)
+            print(json.dumps(graph.imports, indent=2))
+            return 0
         project = find_project(args.source.parent if args.source is not None else None)
+        graph = PackageGraph(project) if project and project.dependencies else None
         if args.source is None:
             if project is None:
                 raise NexProError("Provide a .pa file or run inside a NexPro project")
@@ -137,15 +155,15 @@ def main(argv=None):
         root = project.root if project else None
         if args.command == "run":
             trace = (lambda line: print(line, file=sys.stderr)) if args.trace else None
-            run_file(args.source, trace=trace, project_root=root)
+            run_file(args.source, trace=trace, project_root=root, graph=graph)
         elif args.command == "check":
             if args.json:
-                return check_json(args.source, project_root=root)
-            load_program(args.source, project_root=root)
+                return check_json(args.source, project_root=root, graph=graph)
+            load_program(args.source, project_root=root, graph=graph)
             print("Syntax OK")
         else:
             output = args.output or args.source.with_suffix(".py")
-            python_source = compile_program(load_program(args.source, output=output, project_root=root))
+            python_source = compile_program(load_program(args.source, output=output, project_root=root, graph=graph))
             output.write_text(python_source, encoding="utf-8")
     except (NexProError, OSError, UnicodeError) as error:
         print(error, file=sys.stderr)
