@@ -14,6 +14,7 @@ from nexpro.tokens import (
     ASSIGN,
     COALESCE,
     QUESTION,
+    PIPE,
     ARROW,
     SAY,
     PLUS,
@@ -89,6 +90,7 @@ from nexpro.ast import (
     Continue,
     Logical,
     Coalesce,
+    Lambda,
     Dictionary,
     SetItem,
 )
@@ -197,6 +199,9 @@ class Parser:
     def primary(self):
 
         token = self.current
+
+        if self.match(PIPE):
+            return self.locate(self.lambda_expression(), token)
 
         if token.type == STRING:
 
@@ -371,6 +376,22 @@ class Parser:
                     break
         self.expect(RPAREN, "Expected ')' after arguments")
         return Call(name, arguments, namespace, tuple(named.items()))
+
+    def lambda_expression(self):
+        parameters = []
+        if not self.check(PIPE):
+            while True:
+                parameter = self.expect(IDENTIFIER, "Expected an anonymous function parameter")
+                if parameter.value in parameters:
+                    raise ParserError(
+                        f"Duplicate parameter '{parameter.value}'",
+                        parameter.line, parameter.column, self.filename,
+                    )
+                parameters.append(parameter.value)
+                if not self.match(COMMA):
+                    break
+        self.expect(PIPE, "Expected '|' after anonymous function parameters")
+        return Lambda(tuple(parameters), self.expression())
 
     def type_annotation(self, message="Expected a type annotation"):
         token = self.current

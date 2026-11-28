@@ -206,6 +206,8 @@ Import `"std/text"`, `"std/list"`, or `"std/dict"` with an alias.
 | Text | `contains(text, fragment)` | Test whether a fragment occurs in a string. |
 | Text | `starts_with(text, prefix)` | Test whether a string begins with the prefix. |
 | Text | `ends_with(text, suffix)` | Test whether a string ends with the suffix. |
+| Text | `parse_int(text)` | Read signed decimal integer text, or return `null` for invalid text. |
+| Text | `parse_float(text)` | Read signed decimal text with an optional exponent, or return `null` for invalid or non-finite results. |
 | List | `insert(items, index, value)` | Insert into the original list. Negative positions count from the end. Positions outside the list clamp to the beginning or end. |
 | List | `pop(items, index)` | Remove and return the indexed item. The index defaults to `-1`. An invalid index raises an error. |
 | List | `remove(items, value)` | Remove the first equal item and return `true`. Return `false` when absent. |
@@ -221,6 +223,12 @@ Import `"std/text"`, `"std/list"`, or `"std/dict"` with an alias.
 | Dictionary | `has(record, key)` | Test whether the key exists, regardless of its value. |
 | Dictionary | `remove(record, key, default)` | Remove and return the value, or return the fallback when absent. Without a fallback, a missing key produces the missing value. |
 | Dictionary | `merge(left, right)` | Return a shallow copy with both sets of entries. Right-hand values win on shared keys. |
+
+Number parsing trims surrounding whitespace. Pass text using decimal digits,
+with an optional sign. Float parsing also accepts a decimal point and
+scientific notation, such as `"-.5e2"`. Blank text, base prefixes, separators,
+and non-finite results yield `null`. Passing a non-text value raises a type
+error. Use `??` to supply a fallback when appropriate.
 
 ### Passing functions as values
 
@@ -253,6 +261,28 @@ say lists.reduce(rows, add_quantity, 0)
 ```
 
 This prints `[4, 0, 6]` and `10`.
+
+### Anonymous functions
+
+Write `|item| expression` for a one-parameter function or
+`|total, item| expression` for a two-parameter function. Use `|| expression`
+for zero parameters. The body is a single expression whose value is returned.
+Anonymous functions can read variables from the scope where they were created,
+including after that scope's function has returned. They read the current
+bindings at call time. Each invocation binds its own parameters.
+
+```nexpro
+import "std/list" as lists
+import "std/text" as text
+
+minimum = 3
+cells = ["5", "bad", "3", "2"]
+kept = lists.filter(cells, |cell| (text.parse_int(cell) ?? 0) >= minimum)
+ordered = lists.sort_by(kept, |cell| text.parse_int(cell))
+say lists.map(ordered, |cell| text.parse_int(cell))
+```
+
+This prints `[3, 5]`.
 
 ## Optional values and arguments
 
@@ -296,6 +326,29 @@ a local record name or a qualified name such as `inventory.Item`. Named
 record annotations require an instance of that specific record. Values are
 checked without conversion. Structured errors use `function_parameter_type`
 or `function_return_type` and report the expected and actual types.
+
+### Nullable annotations
+
+Add `?` after a record field, parameter, or return type to allow `null`
+alongside values of the annotated type. Parameters and record fields still
+need a value unless they have a default. A default applies when the value is
+omitted. An explicit `null` is passed through to the function or record.
+
+```nexpro
+record Customer(name: string)
+record Invoice(customer: Customer? = null)
+
+function discount(value: integer? = 5) -> integer?
+    return value
+end
+
+say discount()
+say discount(null)
+say discount(0)
+```
+
+This prints `5`, `null`, and `0`. A nullable named record still requires
+an instance of the specific record when the value is present.
 
 ## Recoverable errors
 

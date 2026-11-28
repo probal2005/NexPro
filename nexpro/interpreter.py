@@ -35,6 +35,7 @@ from nexpro.ast import (
     Continue,
     Logical,
     Coalesce,
+    Lambda,
     Dictionary,
     SetItem,
 )
@@ -155,6 +156,9 @@ class Interpreter:
                     raise NexProRuntimeError(f"Module has no exported value '{node.name}'")
                 return module.globals.get(node.name)
             return _record_field(self.visit(sequence), node.name)
+
+        elif isinstance(node, Lambda):
+            return self.lambda_value(node)
 
         elif isinstance(node, Assign):
             return self.visit_assign(node)
@@ -320,6 +324,25 @@ class Interpreter:
         )
 
     # ---------------------------------
+
+    def lambda_value(self, node):
+        captured = self.runtime
+
+        def invoke(arguments, named):
+            bound = _argument_scope("<lambda>", node.parameters, 0, arguments, named)
+            caller, caller_name = self.runtime, self.function_name
+            self.runtime = Runtime()
+            self.runtime.variables.update(captured.variables)
+            self.runtime.variables.update(bound)
+            self.function_name = "<lambda>"
+            self.function_depth += 1
+            try:
+                return self.visit(node.body)
+            finally:
+                self.function_depth -= 1
+                self.runtime, self.function_name = caller, caller_name
+
+        return _FunctionValue("<lambda>", invoke)
 
     def visit_index(self, node, allow_missing=False):
         sequence = self.visit(node.sequence)

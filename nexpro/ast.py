@@ -199,6 +199,12 @@ class Logical(Expression):
         self.right = right
 
 
+class Lambda(Expression):
+    def __init__(self, parameters, body):
+        self.parameters = parameters
+        self.body = body
+
+
 class Coalesce(Expression):
     def __init__(self, left, right):
         self.left = left

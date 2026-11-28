@@ -5,7 +5,7 @@ from inspect import getsource
 from nexpro import data_builtins, standard
 from nexpro.ast import (
     Member, Module, Slice, Assert, Assign, Binary, Boolean, Call, Function, If, Null, Number, Record, Return, Say, String,
-    Unary, Variable, While, Index, ListLiteral, For, Break, Continue, Logical, Coalesce, Dictionary, SetItem, Try, Throw,
+    Unary, Variable, While, Index, ListLiteral, For, Break, Continue, Logical, Coalesce, Lambda, Dictionary, SetItem, Try, Throw,
 )
 from nexpro.errors import EXECUTION_ERRORS
 _ERROR_TYPES = ", ".join(error.__name__ for error in EXECUTION_ERRORS)
@@ -52,6 +52,14 @@ def _get(scope, global_scope, name, functions=None):
     if functions is not None and name in functions:
         return _function_value(functions, name)
     raise ValueError(f"Undefined variable '{name}'")
+
+
+def _lambda_value(parameters, evaluate, captured):
+    def invoke(arguments, named):
+        bound = _argument_scope("<lambda>", parameters, 0, arguments, named)
+        return evaluate({**captured, **bound})
+
+    return _FunctionValue("<lambda>", invoke)
 
 
 def _function_value(functions, name):
@@ -209,7 +217,17 @@ def _expression(node, lines, indent, allow_missing=False):
             item = _expression(value, lines, indent)
             lines.emit(f"{indent}{temporary}[{index}] = {item}", node)
         return temporary
-    if isinstance(node, Variable):
+    if isinstance(node, Lambda):
+        name = f"_lambda_{len(lines)}"
+        lines.append(f"{indent}def {name}(_scope):")
+        outer = lines.function
+        lines.function = "<lambda>"
+        body_indent = indent + "    "
+        body = _expression(node.body, lines, body_indent)
+        lines.emit(f"{body_indent}return {body}", node)
+        lines.function = outer
+        value = f"_lambda_value({node.parameters!r}, {name}, _scope)"
+    elif isinstance(node, Variable):
         value = f"_get(_scope, _globals, {node.name!r}, _functions)"
     elif isinstance(node, Member):
         if isinstance(node.sequence, Variable):

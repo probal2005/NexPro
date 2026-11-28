@@ -10,7 +10,7 @@ rule           -> "where" STRING "," expression "," STRING
 fields         -> field ("," field)*
 field          -> IDENTIFIER (":" type)? ("=" expression)?
 parameters     -> parameter ("," parameter)*
-type     -> IDENTIFIER ("." IDENTIFIER)? | "null"
+type           -> (IDENTIFIER ("." IDENTIFIER)? | "null") "?"?
 parameter      -> IDENTIFIER (":" type)? ("=" expression)?
 function_body  -> statement*
 block          -> statement*
@@ -42,7 +42,8 @@ list           -> "[" arguments? "]"
 dictionary     -> "{" (entry ("," entry)*)? "}"
 entry          -> expression ":" expression
 primary        -> NUMBER | STRING | "true" | "false" | "null"
-                | dictionary | list | call | member | IDENTIFIER | "(" expression ")"
+                | dictionary | list | call | member | lambda | IDENTIFIER | "(" expression ")"
+lambda         -> "|" (IDENTIFIER ("," IDENTIFIER)*)? "|" expression
 member         -> IDENTIFIER "." IDENTIFIER
 call           -> (IDENTIFIER | member) "(" call_arguments? ")"
 call_arguments -> call_argument ("," call_argument)*

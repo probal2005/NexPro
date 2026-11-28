@@ -131,7 +131,7 @@ def test_literals_default_output_and_version(tmp_path):
     assert result.stdout == 'quoted "text"\n1.5\n'
     result = run("nexpro", "version", cwd=tmp_path)
     assert result.stdout == f"NexPro {version('nexpro')}\n"
-    assert version("nexpro") == "5.10.0"
+    assert version("nexpro") == "5.11.0"
 
 
 def test_compile_cannot_overwrite_source(tmp_path):
@@ -924,3 +924,37 @@ def test_safe_number_parsing_in_both_execution_modes(tmp_path):
         data, error = outcome.stdout.splitlines()
         assert json.loads(data) == [5, 0, 12, None, None, None, -50.0, 2.0, None, None, None, None]
         assert error == "invalid_type"
+
+
+def test_anonymous_function_callbacks_and_closures_in_both_execution_modes(tmp_path):
+    source = tmp_path / "main.pa"
+    source.write_text(
+        'import "std/list" as lists\nimport "std/text" as text\nimport "std/json" as json\n'
+        'function threshold(minimum: integer?)\n'
+        '    cutoff = minimum ?? 2\n'
+        '    select = |row| (text.parse_int(row["qty"]) ?? 0) >= cutoff\n'
+        '    cutoff = cutoff + 1\n    return select\nend\n'
+        'rows = [{"qty": "5"}, {"qty": "bad"}, {"qty": "3"}, {"qty": "2"}]\n'
+        'kept = lists.filter(rows, threshold(null))\n'
+        'ordered = lists.sort_by(kept, |row| text.parse_int(row["qty"]))\n'
+        'say json.stringify(lists.map(ordered, |row| row["qty"]))\n'
+        'say lists.reduce(ordered, |total, row| total + text.parse_int(row["qty"]), 0)\n'
+        'factory = |x| |y| x + y\nplus_two = factory(2)\nsay plus_two(y = 5)\n'
+        'zero = || 0\nsay zero()\n'
+        'try\n    plus_two()\ncatch (error)\n    say error["message"]\nend\n',
+        encoding="utf-8",
+    )
+    compiled = run("nexpro", "compile", source, cwd=tmp_path)
+    assert compiled.returncode == 0, compiled.stderr
+    for args in (("nexpro", "run", source), (sys.executable, "-I", "-S", source.with_suffix(".py"))):
+        outcome = run(*args, cwd=tmp_path)
+        assert outcome.returncode == 0, outcome.stderr
+        data, total, closure, zero, error = outcome.stdout.splitlines()
+        assert json.loads(data) == ["3", "5"]
+        assert (total, closure, zero) == ("8", "7", "0")
+        assert error == "Function '<lambda>' expects 1 argument(s), got 0"
+
+    source.write_text("select = |row, row| row\n", encoding="utf-8")
+    checked = run("nexpro", "check", source, cwd=tmp_path)
+    assert checked.returncode == 1
+    assert "Duplicate parameter 'row'" in checked.stderr

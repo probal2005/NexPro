@@ -4,6 +4,18 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v5.11.0
+
+- Added expression-bodied anonymous functions with lexical closures.
+
+## v5.10.0
+
+- Added safe decimal parsing with `std/text` functions `parse_int` and `parse_float`.
+
+## v5.9.0
+
+- Added nullable annotations for record fields and function parameters and returns.
+
 ## v5.8.0
 
 - Added stable key-based sorting, grouping, and left-to-right reduction for lists.

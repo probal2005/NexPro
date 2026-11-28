@@ -25,6 +25,7 @@ from nexpro.tokens import (
     ASSIGN,
     COALESCE,
     QUESTION,
+    PIPE,
     ARROW,
 
 PLUS,
@@ -292,7 +293,7 @@ class Lexer:
 
             # Operators & Symbols
 
-            if self.current in "=!<>+-*/%(){}[],.:;?":
+            if self.current in "=!<>+-*/%(){}[],.:;?|":
 
                 tokens.append(
                 self.operator()
@@ -381,6 +382,10 @@ class Lexer:
                 self.advance()
                 return Token(COALESCE, "??", line, column)
             return Token(QUESTION, "?", line, column)
+
+        if ch == "|":
+            self.advance()
+            return Token(PIPE, "|", line, column)
 
         # = ==
         if ch == "=":
@@ -564,7 +569,7 @@ class Lexer:
             return self.string()
 
         # Operators
-        if self.current in "=!<>+-*/%(){}[],.:;?":
+        if self.current in "=!<>+-*/%(){}[],.:;?|":
             return self.operator()
 
         self.error(
