@@ -75,6 +75,7 @@ from nexpro.ast import (
     Index,
     ListLiteral,
     Import,
+    Export,
     Member,
     Slice,
     Assert,
@@ -452,6 +453,13 @@ class Parser:
         if top_level and self.check(IDENTIFIER) and self.current.value == "record" and self.peek().type == IDENTIFIER:
             self.advance()
             return self.function(record=True)
+
+        if top_level and self.check(IDENTIFIER) and self.current.value == "export" and self.peek().type == IDENTIFIER:
+            self.advance()
+            names = [self.expect(IDENTIFIER, "Expected an exported name").value]
+            while self.match(COMMA):
+                names.append(self.expect(IDENTIFIER, "Expected an exported name").value)
+            return Export(names)
 
         if top_level and self.match(FUNCTION):
             return self.function()

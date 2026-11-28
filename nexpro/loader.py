@@ -2,7 +2,7 @@
 
 from posixpath import dirname, isabs, join, normpath
 
-from nexpro.ast import Import, Module, Program
+from nexpro.ast import Export, Function, Import, Module, Program
 from nexpro.errors import ImportError, SourceError
 from nexpro.lexer import Lexer
 from nexpro.parser import Parser
@@ -14,6 +14,7 @@ def load_program(entry, read_source, filename_for=str):
     active = set()
     modules = {}
     parsed = {}
+    exports = {}
 
     def load(path, source, loaded):
         active.add(path)
@@ -27,12 +28,25 @@ def load_program(entry, read_source, filename_for=str):
                 except SourceError as error:
                     error.locate(source)
                     raise
+                declarations = {node.name for node in tree.statements if isinstance(node, Function)}
+                visible = set()
+                for node in tree.statements:
+                    if isinstance(node, Export):
+                        for name in node.names:
+                            if name not in declarations or name in visible:
+                                problem = "Unknown export" if name not in declarations else "Duplicate export"
+                                error = ImportError(f"{problem} '{name}'", node.location[1], 1, filename)
+                                error.locate(source)
+                                raise error
+                            visible.add(name)
+                if visible:
+                    exports[path] = frozenset(visible)
                 parsed[path] = (source, tree)
             source, tree = parsed[path]
             for node in tree.statements:
                 if isinstance(node, Import):
                     statements.extend(load_import(path, source, node, loaded))
-                else:
+                elif not isinstance(node, Export):
                     statements.append(node)
         finally:
             active.remove(path)
@@ -71,7 +85,10 @@ def load_program(entry, read_source, filename_for=str):
                 message = error.strerror if isinstance(error, OSError) and error.strerror else str(error)
                 raise diagnostic(f"Cannot read module '{path}': {message}") from error
             if node.alias is None:
-                return load(path, module_source, loaded)
+                statements = load(path, module_source, loaded)
+                if path in exports:
+                    raise diagnostic("A module with explicit exports must be imported with an alias")
+                return statements
             modules[path] = load(path, module_source, set())
         imported = Module(node.alias, path)
         imported.location = node.location
@@ -79,4 +96,5 @@ def load_program(entry, read_source, filename_for=str):
 
     program = Program(load(entry, read_source(entry), set()))
     program.modules = modules
+    program.module_exports = exports
     return program

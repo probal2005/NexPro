@@ -419,3 +419,34 @@ def test_record_rule_names_are_unique_and_calls_are_rejected():
     ):
         result = json.loads(run_playground("record Item(value) " + suffix, "check"))
         assert not result["ok"]
+
+
+def test_module_exports_expose_only_declared_functions_and_records():
+    check_runtimes('''import "lib.pa" as lib
+say lib.run()
+say lib.Item(7).value
+try
+    lib.helper()
+catch message
+    say message
+end
+try
+    say lib.secret
+catch message
+    say message
+end
+''', "8\n7\nUndefined function 'helper'\nModule has no exported value 'secret'\n", {
+        "lib.pa": '''export run, Item
+secret = 8
+record Item(value)
+function helper()
+    return secret
+end
+function run()
+    return helper()
+end
+''',
+    })
+    for module in ('export missing', 'export f, f\nfunction f() end'):
+        result = json.loads(run_playground('import "lib.pa" as lib', "check", modules_json=json.dumps({"lib.pa":module})))
+        assert not result["ok"]

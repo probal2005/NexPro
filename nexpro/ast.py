@@ -218,6 +218,11 @@ class Member(Expression):
         self.name = name
 
 
+class Export(Statement):
+    def __init__(self, names):
+        self.names = names
+
+
 class Module(Statement):
     def __init__(self, alias, path):
         self.alias = alias

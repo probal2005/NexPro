@@ -98,7 +98,10 @@ def _convert_nested_record(functions, aliases, field, annotation, values):
 
 def _named_member(scope, globals_, aliases, owner, field):
     if owner in aliases:
-        return _get({}, aliases[owner][0], field)
+        values = aliases[owner][0]
+        if values is None:
+            raise ValueError(f"Module has no exported value '{field}'")
+        return _get({}, values, field)
     return _record_field(_get(scope, globals_, owner), field)
 
 
@@ -367,7 +370,11 @@ def compile_program(program):
         lines.append("            _functions = {}")
         lines.append("            _aliases = {}")
         _statements(body, lines, "            ")
-        lines.append("            return _globals, _functions")
+        exports = getattr(program, "module_exports", {}).get(path)
+        if exports is None:
+            lines.append("            return _globals, _functions")
+        else:
+            lines.append(f"            return None, {{name: _functions[name] for name in {tuple(sorted(exports))!r}}}")
     lines.append("        _scope = _globals")
     _statements(program.statements, lines, "        ")
     lines.extend([

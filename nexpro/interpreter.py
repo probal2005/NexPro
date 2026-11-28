@@ -83,6 +83,8 @@ class Interpreter:
         self.aliases = {}
         self.modules = {}
         self.module_bodies = {}
+        self.module_exports = {}
+        self.exports = None
         self.functions = {}
         self.function_name = "<program>"
         self.builtins = {
@@ -123,6 +125,8 @@ class Interpreter:
                 module.builtins = self.builtins
                 module.modules = self.modules
                 module.module_bodies = self.module_bodies
+                module.module_exports = self.module_exports
+                module.exports = self.module_exports.get(node.path)
                 module.function_depth = self.function_depth
                 if node.path in STANDARD_MODULES:
                     module.functions.update(STANDARD_MODULES[node.path])
@@ -135,7 +139,10 @@ class Interpreter:
         elif isinstance(node, Member):
             sequence = node.sequence
             if isinstance(sequence, Variable) and sequence.name in self.aliases:
-                return self.aliases[sequence.name].globals.get(node.name)
+                module = self.aliases[sequence.name]
+                if module.exports is not None:
+                    raise NexProRuntimeError(f"Module has no exported value '{node.name}'")
+                return module.globals.get(node.name)
             return _record_field(self.visit(sequence), node.name)
 
         elif isinstance(node, Assign):
@@ -276,6 +283,7 @@ class Interpreter:
     def visit_program(self, node):
 
         self.module_bodies = getattr(node, 'modules', {})
+        self.module_exports = getattr(node, 'module_exports', {})
         self.visit_block(node.statements)
 
     def visit_block(self, statements):
@@ -360,7 +368,7 @@ class Interpreter:
 
     def resolve_record(self, alias, name):
         module = self.get_module(alias) if alias is not None else self
-        definition = module.functions.get(name)
+        definition = module.visible_function(name) if alias is not None else module.functions.get(name)
         if not isinstance(definition, Record):
             raise ValueError(f"'{name}' is not a record constructor.")
         return module, definition
@@ -402,8 +410,13 @@ class Interpreter:
         finally:
             self.runtime = caller
 
+    def visible_function(self, name):
+        if self.exports is not None and name not in self.exports:
+            return None
+        return self.functions.get(name)
+
     def call_function(self, name, arguments, named, node, allow_builtin=True, convert=False):
-        function = self.functions.get(name)
+        function = self.functions.get(name) if allow_builtin else self.visible_function(name)
         if function is None:
             if allow_builtin and name in self.builtins:
                 return _call_builtin(name, self.builtins[name], arguments, named)

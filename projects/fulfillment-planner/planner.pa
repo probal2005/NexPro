@@ -1,6 +1,7 @@
 import "std/dict" as dictionaries
 import "std/queue" as queue
 import "std/record" as records
+export plan_fulfillment
 
 record PlanInput(inventory: list, orders: list)
 record Stock(warehouse: string, sku: string, available: integer)
