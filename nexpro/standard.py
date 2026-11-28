@@ -150,13 +150,7 @@ class _Record(dict):
         expected = self.field_types.get(field)
         if expected is None:
             return
-        actual = _type_of(value)
-        if field in self.nested_types:
-            matches = isinstance(value, _Record) and value.definition is self.nested_types[field]
-            if isinstance(value, _Record):
-                actual = value.name
-        else:
-            matches = actual == expected
+        matches, actual = _match_annotation(expected, value, lambda name: self.nested_types[field])
         if not matches:
             raise _CodedError(
                 "record_field_type", f"Field '{field}' of record '{self.name}' expects {expected}, got {actual}",
@@ -181,15 +175,21 @@ class _Record(dict):
         return default
 
 
-def _check_function_type(function, parameter, expected, value, resolve):
+def _match_annotation(expected, value, resolve):
     actual = _type_of(value)
-    if expected in RECORD_FIELD_TYPES:
-        matches = actual == expected
-    else:
-        definition = resolve(expected)
-        matches = isinstance(value, _Record) and value.definition is definition
-        if isinstance(value, _Record):
-            actual = value.name
+    if expected.endswith("?") and value is None:
+        return True, actual
+    base = expected.removesuffix("?")
+    if base in RECORD_FIELD_TYPES:
+        return actual == base, actual
+    definition = resolve(base)
+    if isinstance(value, _Record):
+        return value.definition is definition, value.name
+    return False, actual
+
+
+def _check_function_type(function, parameter, expected, value, resolve):
+    matches, actual = _match_annotation(expected, value, resolve)
     if not matches:
         slot = "Return value" if parameter is None else f"Parameter '{parameter}'"
         code = "function_return_type" if parameter is None else "function_parameter_type"
@@ -201,7 +201,11 @@ def _check_function_type(function, parameter, expected, value, resolve):
 
 
 def _record_nested_types(field_types, resolve):
-    return {field: resolve(name) for field, name in field_types.items() if name not in RECORD_FIELD_TYPES}
+    return {
+        field: resolve(base)
+        for field, name in field_types.items()
+        if (base := name.removesuffix("?")) not in RECORD_FIELD_TYPES
+    }
 
 
 def _nested_record_error(field, code, message, details):
@@ -214,7 +218,7 @@ def _nested_record_error(field, code, message, details):
 def _convert_record_fields(values, field_types, nested_types, convert):
     for field in nested_types:
         if type(values.get(field)) is dict:
-            values[field] = convert(field, field_types[field], values[field])
+            values[field] = convert(field, field_types[field].removesuffix("?"), values[field])
 
 
 def _check_record_rule(name, rule, condition, message):

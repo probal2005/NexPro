@@ -24,6 +24,7 @@ from nexpro.tokens import (
     KEYWORDS,
     ASSIGN,
     COALESCE,
+    QUESTION,
     ARROW,
 
 PLUS,
@@ -375,11 +376,11 @@ class Lexer:
         ch = self.current
 
         if ch == "?":
-            if self.peek() != "?":
-                self.error("Expected '??'")
             self.advance()
-            self.advance()
-            return Token(COALESCE, "??", line, column)
+            if self.current == "?":
+                self.advance()
+                return Token(COALESCE, "??", line, column)
+            return Token(QUESTION, "?", line, column)
 
         # = ==
         if ch == "=":

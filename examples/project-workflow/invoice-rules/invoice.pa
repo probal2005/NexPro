@@ -3,12 +3,13 @@ export Invoice, calculate
 record Invoice(number: string, amount_cents: integer)
 where "valid_invoice", number != "" and amount_cents >= 0, "Invoice needs an ID and a nonnegative amount"
 
-function calculate(number, gross, discount = 0)
+function calculate(number, gross, discount: integer? = 0) -> Invoice
     return Invoice(number, charge(gross, discount))
 end
 
 function charge(gross, discount)
     assert type_of(gross) == "integer" and gross >= 0
+    discount = discount ?? 0
     assert discount >= 0 and discount <= 100
     return gross - gross * discount // 100
 end

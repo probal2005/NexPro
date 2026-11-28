@@ -131,7 +131,7 @@ def test_literals_default_output_and_version(tmp_path):
     assert result.stdout == 'quoted "text"\n1.5\n'
     result = run("nexpro", "version", cwd=tmp_path)
     assert result.stdout == f"NexPro {version('nexpro')}\n"
-    assert version("nexpro") == "5.8.0"
+    assert version("nexpro") == "5.9.0"
 
 
 def test_compile_cannot_overwrite_source(tmp_path):
@@ -866,4 +866,39 @@ def test_list_aggregation_order_and_empty_inputs_in_both_execution_modes(tmp_pat
             [["b", 4], ["a", 2], ["c", 4], ["b", 1]],
             21,
             [{}, [], 3, None],
+        ]
+
+
+def test_nullable_fields_and_function_defaults_in_both_execution_modes(tmp_path):
+    source = tmp_path / "main.pa"
+    (tmp_path / "invoice.pa").write_text(
+        (EXAMPLES / "project-workflow/invoice-rules/invoice.pa").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    source.write_text(
+        'import "invoice.pa" as rules\nimport "std/record" as records\n'
+        'record Order(invoice: rules.Invoice? = null)\n'
+        'function optional(discount: integer? = 5) -> integer?\n    return discount\nend\n'
+        'say rules.calculate("A", 100).amount_cents\n'
+        'say rules.calculate("A", 100, 0).amount_cents\n'
+        'say rules.calculate("A", 100, null).amount_cents\n'
+        'say rules.calculate("A", 100, 10).amount_cents\n'
+        'say optional()\nsay optional(null)\nsay optional(0)\n'
+        'order = Order()\nsay order.invoice\n'
+        'order = records.from_dict("Order", {"invoice": {"number": "A", "amount_cents": 30}})\n'
+        'say order.invoice.amount_cents\norder.invoice = null\nsay order.invoice\n'
+        'try\n    rules.calculate("A", 100, "10")\n'
+        'catch (error)\n    say error["details"]["expected"]\nend\n'
+        'try\n    order.invoice = "bad"\n'
+        'catch (error)\n    say error["code"]\nend\n',
+        encoding="utf-8",
+    )
+    compiled = run("nexpro", "compile", source, cwd=tmp_path)
+    assert compiled.returncode == 0, compiled.stderr
+    for args in (("nexpro", "run", source), (sys.executable, "-I", "-S", source.with_suffix(".py"))):
+        outcome = run(*args, cwd=tmp_path)
+        assert outcome.returncode == 0, outcome.stderr
+        assert outcome.stdout.splitlines() == [
+            "100", "100", "100", "90", "5", "null", "0",
+            "null", "30", "null", "integer?", "record_field_type",
         ]

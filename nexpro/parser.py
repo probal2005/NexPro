@@ -13,6 +13,7 @@ from nexpro.tokens import (
     NUMBER,
     ASSIGN,
     COALESCE,
+    QUESTION,
     ARROW,
     SAY,
     PLUS,
@@ -378,7 +379,7 @@ class Parser:
         name = token.value
         if token.type == IDENTIFIER and self.match(DOT):
             name += "." + self.expect(IDENTIFIER, "Expected a record type after '.'").value
-        return name
+        return name + "?" if self.match(QUESTION) else name
 
     def function(self, *, record=False):
         name = self.expect(IDENTIFIER, "Expected record name" if record else "Expected function name")
