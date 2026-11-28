@@ -85,6 +85,7 @@
         <div class="actions">
           <button id="more-actions" type="button" popovertarget="action-panel">More <span aria-hidden="true">▾</span></button>
           <div id="action-panel" popover aria-label="More actions">
+            <button id="run-tests" type="button" hidden disabled>Run project tests</button>
             <button id="check" type="button" disabled>Check syntax</button>
             <button id="compile" type="button" disabled>Compile to Python</button>
             <label class="trace-toggle"><input id="trace" type="checkbox"> Trace execution</label>
@@ -152,6 +153,11 @@ say (2 + 3) * 4
             <textarea id="program-input" rows="4" spellcheck="false" aria-describedby="input-help"></textarea>
           </div>
           <div class="file-settings">
+            <div>
+              <label for="open-bundle">Open project bundle</label>
+              <input id="open-bundle" type="file" accept=".json,application/json" aria-describedby="bundle-help">
+              <p id="bundle-help">Choose a JSON file created by <code>nexpro bundle</code>.</p>
+            </div>
             <div>
               <label for="module-files">Module files</label>
               <input id="module-files" type="file" accept=".pa" multiple aria-describedby="module-help">

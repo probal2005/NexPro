@@ -113,7 +113,7 @@ class ToolPreview:
         self.results.append({"label": label, "value": text})
 
 
-def run_playground(source, action, input_text="", modules_json="{}", trace_enabled=False, fields_json="{}"):
+def run_playground(source, action, input_text="", modules_json="{}", trace_enabled=False, fields_json="{}", project_json="{}"):
     output = PlaygroundOutput()
     trace_lines = []
     preview = None
@@ -149,16 +149,33 @@ def run_playground(source, action, input_text="", modules_json="{}", trace_enabl
         return line.removesuffix("\n")
 
     try:
+        project = loads(project_json)
+        if action == "tests":
+            cases = project.get("cases", [])
+            lines = []
+            failures = 0
+            for case in cases:
+                result = loads(run_playground(source, "run", case["input"], modules_json, project_json=project_json))
+                expected = case["expected"].replace("\r\n", "\n")
+                if result["ok"] and result["output"] == expected:
+                    lines.append(f"PASS {case['name']}")
+                else:
+                    failures += 1
+                    reason = result.get("error") or f"Expected: {expected!r}\nActual:   {result['output']!r}"
+                    lines.append(f"FAIL {case['name']}\n{reason}")
+            lines.append(f"{len(cases) - failures} passed, {failures} failed")
+            return dumps({"ok": not failures, "output": "\n".join(lines)[:65536]})
         modules = loads(modules_json)
+        entry = project.get("entry", "playground.pa")
 
         def read_source(name):
-            if name == "playground.pa":
+            if name == entry:
                 return source
             if name not in modules:
                 raise FileNotFoundError("Add this .pa file under Module files")
             return modules[name]
 
-        tree = load_program("playground.pa", read_source)
+        tree = load_program(entry, read_source, packages=project.get("packages"))
         if action == "check":
             return dumps({"ok": True, "output": "Syntax OK"})
         if action == "compile":

@@ -1,4 +1,4 @@
-import { shareUrl, sharedTool } from './tool-share.js';
+import { shareUrl, sharedTool, validateBundle } from './tool-share.js';
 import { toolPreview } from './tool-preview.js';
 
 const actionPanel = document.querySelector('#action-panel');
@@ -9,6 +9,8 @@ const toolHeading = document.querySelector('#tool-heading');
 const projectSearch = document.querySelector('#project-search');
 const projectItems = [...document.querySelectorAll('#live-projects li')];
 const projectEmpty = document.querySelector('#project-empty');
+const openBundle = document.querySelector('#open-bundle');
+const runTests = document.querySelector('#run-tests');
 const source = document.querySelector('#source');
 const programInput = document.querySelector('#program-input');
 const csvFile = document.querySelector('#csv-file');
@@ -48,6 +50,7 @@ let csvRun = false;
 let exampleRequest;
 let sampleInput = '';
 let exampleModules = {};
+let project;
 let previewSource;
 let focusPreview = false;
 let sharedMessage = '';
@@ -61,6 +64,8 @@ function refreshActions() {
   const available = runtimeReady && !exampleRequest;
   run.disabled = !available;
   check.disabled = !available;
+  runTests.disabled = !available;
+  runTests.hidden = !project?.cases.length;
   preview.disabled = !available;
   share.disabled = shareTool.disabled = Boolean(exampleRequest);
   toolPreview.setEnabled(available);
@@ -89,7 +94,7 @@ function show(action, { ok, output = '', error = '', trace = '', tool }) {
   download.hidden = pythonOutput === undefined;
   csvOutput = action === 'run' && ok && csvRun ? output.replace(/\r\n\n$/, '\r\n') : undefined;
   downloadCsv.hidden = csvOutput === undefined;
-  const completed = { check: 'Check complete', compile: 'Compiled successfully', run: 'Run complete', preview: 'Preview complete' };
+  const completed = { check: 'Check complete', compile: 'Compiled successfully', run: 'Run complete', preview: 'Preview complete', tests: 'Tests complete' };
   status.textContent = !ok ? 'Program failed' :
     Object.keys(tool?.errors ?? {}).length ? 'Check the highlighted fields.' : completed[action];
 }
@@ -153,6 +158,7 @@ async function execute(action, fields = {}, showPreview = false) {
   sharedMessage = '';
   const current = worker;
   const code = source.value;
+  const activeProject = project;
   if (action === 'preview') {
     previewSource = code;
     focusPreview = showPreview;
@@ -161,16 +167,16 @@ async function execute(action, fields = {}, showPreview = false) {
   csvRun = input === csvInput || examples.value === 'inventory_csv';
   const trace = action === 'run' && traceEnabled.checked;
   setReady(false);
-  stop.hidden = action !== 'run' && action !== 'preview';
+  stop.hidden = action !== 'run' && action !== 'preview' && action !== 'tests';
   traceDetails.hidden = true;
   download.hidden = true;
   downloadCsv.hidden = true;
-  const pending = { check: 'Checking…', compile: 'Compiling…', run: 'Running…', preview: 'Preparing preview…' };
+  const pending = { check: 'Checking…', compile: 'Compiling…', run: 'Running…', preview: 'Preparing preview…', tests: 'Running tests…' };
   status.textContent = pending[action];
   timer = setTimeout(() => failWorker('The program took too long to finish.'), 8000);
   try {
     const modules = await readModules();
-    if (current === worker) current.postMessage({ action, source: code, input, modules: JSON.stringify(modules), trace, fields: JSON.stringify(fields) });
+    if (current === worker) current.postMessage({ action, source: code, input, modules: JSON.stringify(modules), trace, fields: JSON.stringify(fields), project: JSON.stringify(activeProject) });
   } catch (error) {
     if (current !== worker) return;
     clearTimeout(timer);
@@ -223,11 +229,11 @@ async function shareCurrentCode(standalone) {
   shareInput.hidden = true;
   shareNote.textContent = '';
   try {
-    shareInput.value = shareUrl(code, await readModules(), standalone);
+    shareInput.value = shareUrl(code, await readModules(), standalone, project);
     shareInput.hidden = false;
     try {
       await navigator.clipboard.writeText(shareInput.value);
-      shareNote.textContent = 'Link copied. It contains code and modules only.';
+      shareNote.textContent = project ? 'Link copied with code, modules, and declared test fixtures.' : 'Link copied. It contains code and modules only.';
       shareInput.focus();
     } catch {
       shareInput.focus();
@@ -239,6 +245,38 @@ async function shareCurrentCode(standalone) {
   }
 }
 
+function openProject(bundle) {
+  exampleRequest?.abort();
+  project = bundle.project;
+  source.value = bundle.source;
+  exampleModules = bundle.modules;
+  moduleFiles.value = '';
+  sampleInput = project?.cases[0]?.input ?? '';
+  programInput.value = sampleInput;
+  inputSettings.open = Boolean(sampleInput);
+  examples.selectedIndex = -1;
+  projectDemo.hidden = projectSource.hidden = true;
+  toolPreview.clear();
+  syncGutter();
+  refreshActions();
+}
+
+openBundle.addEventListener('change', async () => {
+  const [file] = openBundle.files;
+  openBundle.value = '';
+  if (!file) return;
+  try {
+    if (file.size > 512 * 1024) throw new Error('Choose a project bundle of up to 512 KB.');
+    const bundle = validateBundle(JSON.parse(await file.text()));
+    if (!bundle.project) throw new Error('Choose a bundle created by nexpro bundle.');
+    openProject(bundle);
+    status.textContent = 'Project loaded.';
+  } catch (error) {
+    status.textContent = error.message;
+  }
+});
+
+runTests.addEventListener('click', () => execute('tests'));
 preview.addEventListener('click', () => execute('preview', {}, true));
 toolPreview.onSubmit(fields => execute('preview', fields));
 run.addEventListener('click', () => execute('run'));
@@ -297,6 +335,7 @@ examples.addEventListener('change', async () => {
     toolPreview.clear();
     source.value = program.source;
     exampleModules = program.modules;
+    project = undefined;
     if (isProject || !programInput.value || programInput.value === sampleInput) {
       sampleInput = program.input;
       programInput.value = sampleInput;
@@ -352,10 +391,7 @@ function downloadOutput(content, filename, type) {
 try {
   const shared = sharedTool();
   if (shared) {
-    source.value = shared.source;
-    exampleModules = shared.modules;
-    programInput.value = '';
-    examples.selectedIndex = -1;
+    openProject(shared);
     sharedMessage = 'Shared code loaded. Select Preview tool or Run code to execute it.';
   }
 } catch (error) {

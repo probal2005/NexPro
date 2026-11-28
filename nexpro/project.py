@@ -17,6 +17,13 @@ class Project:
         try:
             document = tomllib.loads(manifest.read_text(encoding="utf-8"))
             config = document["project"]
+            self.cases = []
+            for name, case in document.get("cases", {}).items():
+                provided = case.get("input", "")
+                expected = case["stdout"]
+                if not name.strip() or not isinstance(provided, str) or not isinstance(expected, str):
+                    raise ValueError("Named cases require a name and text input and stdout")
+                self.cases.append({"name": name, "input": provided, "expected": expected})
             self.dependencies = {}
             for name, location in document.get("dependencies", {}).items():
                 relative = Path(location)

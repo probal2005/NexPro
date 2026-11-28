@@ -3,6 +3,8 @@
 import argparse
 import json
 import sys
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 from nexpro import __version__
@@ -74,7 +76,7 @@ def test_project():
     if project is None:
         raise NexProError("Run nexpro test inside a NexPro project")
     files = sorted(project.tests.rglob("test_*.pa"))
-    if not files:
+    if not files and not project.cases:
         raise NexProError(f"No test_*.pa files found in {project.tests}")
     graph = PackageGraph(project) if project.dependencies else None
     failures = 0
@@ -86,8 +88,51 @@ def test_project():
             print(f"FAIL {path.relative_to(project.root)}\n{error}", file=sys.stderr)
         else:
             print(f"PASS {path.relative_to(project.root)}")
-    print(f"{len(files) - failures} passed, {failures} failed")
+    if project.cases:
+        tree = load_program(project.entry, project_root=project.root, graph=graph)
+        for case in project.cases:
+            source = StringIO(case["input"], newline=None)
+            output = StringIO()
+
+            def read_input(prompt=""):
+                print(prompt, end="")
+                line = source.readline()
+                if not line:
+                    raise EOFError("EOF when reading a line")
+                return line.removesuffix("\n")
+
+            try:
+                with redirect_stdout(output):
+                    Interpreter(read_input=read_input).visit(tree)
+            except NexProError as error:
+                failures += 1
+                print(f"FAIL {case['name']}\n{error}", file=sys.stderr)
+                continue
+            actual = output.getvalue()
+            expected = case["expected"].replace("\r\n", "\n")
+            if actual != expected:
+                failures += 1
+                print(f"FAIL {case['name']}\nExpected: {expected!r}\nActual:   {actual!r}", file=sys.stderr)
+            else:
+                print(f"PASS {case['name']}")
+
+    print(f"{len(files) + len(project.cases) - failures} passed, {failures} failed")
     return int(failures > 0)
+
+
+def bundle_project(project):
+    graph = PackageGraph(project)
+    collected = {}
+    entry = project.entry.relative_to(project.root).as_posix()
+    load_program(project.entry, project_root=project.root, graph=graph, collected=collected)
+    packages = {
+        scope: {name: path for name, path in links.items() if path in collected}
+        for scope, links in graph.imports.items()
+    }
+    return {
+        "source": collected.pop(entry), "modules": collected,
+        "project": {"entry": entry, "packages": packages, "cases": project.cases},
+    }
 
 
 def main(argv=None):
@@ -106,6 +151,7 @@ def main(argv=None):
     compiler.add_argument("-o", "--output", type=Path, help="Output path (default: SOURCE.py)")
     initialize = commands.add_parser("init", help="Create a NexPro project")
     initialize.add_argument("directory", type=Path, nargs="?", default=Path("."))
+    commands.add_parser("bundle", help="Write a portable Playground project bundle as JSON")
     commands.add_parser("deps", help="Show the local dependency graph")
     commands.add_parser("test", help="Run a project's NexPro tests")
     commands.add_parser("version", help="Show the NexPro version")
@@ -139,10 +185,13 @@ def main(argv=None):
             return 0
         if args.command == "test":
             return test_project()
-        if args.command == "deps":
+        if args.command in ("deps", "bundle"):
             project = find_project()
             if not project:
-                raise NexProError("Run nexpro deps inside a NexPro project")
+                raise NexProError(f"Run nexpro {args.command} inside a NexPro project")
+            if args.command == "bundle":
+                print(json.dumps(bundle_project(project), ensure_ascii=False))
+                return 0
             graph = PackageGraph(project)
             print(json.dumps(graph.imports, indent=2))
             return 0

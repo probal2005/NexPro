@@ -38,7 +38,7 @@ function execute(fields = {}) {
   status.textContent = 'Running tool…';
   const run = () => worker.postMessage({
     action: 'preview', source: program.source, input: '', modules: JSON.stringify(program.modules),
-    trace: false, fields: JSON.stringify(fields),
+    trace: false, fields: JSON.stringify(fields), project: JSON.stringify(program.project),
   });
   const runWithTimeout = () => {
     clearTimeout(timer);
@@ -87,12 +87,12 @@ async function load() {
   }
   const edit = document.querySelector('#public-edit');
   try {
-    edit.href = shareUrl(program.source, program.modules);
+    edit.href = shareUrl(program.source, program.modules, false, program.project);
   } catch {
     edit.hidden = true;
   }
   const files = document.querySelector('#public-files');
-  for (const [name, content] of [['playground.pa', program.source], ...Object.entries(program.modules)]) {
+  for (const [name, content] of [[program.project?.entry ?? 'playground.pa', program.source], ...Object.entries(program.modules)]) {
     const heading = document.createElement('h2');
     const pre = document.createElement('pre');
     heading.textContent = name;
