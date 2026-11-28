@@ -131,7 +131,7 @@ def test_literals_default_output_and_version(tmp_path):
     assert result.stdout == 'quoted "text"\n1.5\n'
     result = run("nexpro", "version", cwd=tmp_path)
     assert result.stdout == f"NexPro {version('nexpro')}\n"
-    assert version("nexpro") == "5.12.0"
+    assert version("nexpro") == "5.13.0"
 
 
 def test_compile_cannot_overwrite_source(tmp_path):
@@ -989,3 +989,32 @@ def test_typed_collections_report_failing_elements_in_both_execution_modes(tmp_p
         assert outcome.stdout.splitlines() == [
             "0", "7", "invoices[1]", "counts['A'][1]", "counts[2].key", "return[0]", "1",
         ]
+
+
+def test_optional_access_short_circuits_only_the_guarded_step(tmp_path):
+    source = tmp_path / "main.pa"
+    source.write_text(
+        'record Customer(name: string)\nrecord Invoice(customer: Customer? = null)\n'
+        'say Invoice().customer?.name ?? "guest"\n'
+        'say Invoice(Customer("Ada")).customer?.name\n'
+        'say null?[1 / 0] ?? "skipped"\nsay {"A": 0}?["A"] ?? 4\n'
+        'say {}?["unknown"]\nsay [2]?[9]\nsay [2]?[-1]\n'
+        'try\n    say {}?[1 / 0]\ncatch (error)\n    say error["code"]\nend\n'
+        'try\n    say Invoice().customer?.name.field\n'
+        'catch (error)\n    say error["code"]\nend\n'
+        'try\n    say [2]?["wrong"]\ncatch (error)\n    say error["code"]\nend\n',
+        encoding="utf-8",
+    )
+    compiled = run("nexpro", "compile", source, cwd=tmp_path)
+    assert compiled.returncode == 0, compiled.stderr
+    for args in (("nexpro", "run", source), (sys.executable, "-I", "-S", source.with_suffix(".py"))):
+        outcome = run(*args, cwd=tmp_path)
+        assert outcome.returncode == 0, outcome.stderr
+        assert outcome.stdout.splitlines() == [
+            "guest", "Ada", "skipped", "0", "null", "null", "2",
+            "division_by_zero", "invalid_type", "invalid_type",
+        ]
+    source.write_text("invoice.customer?.name = 1\n", encoding="utf-8")
+    checked = run("nexpro", "check", source, cwd=tmp_path)
+    assert checked.returncode == 1
+    assert "Optional access cannot be an assignment target" in checked.stderr

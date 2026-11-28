@@ -4,7 +4,7 @@ from inspect import getsource
 
 from nexpro import data_builtins, standard
 from nexpro.ast import (
-    Member, Module, Slice, Assert, Assign, Binary, Boolean, Call, Function, If, Null, Number, Record, Return, Say, String,
+    Member, OptionalMember, OptionalIndex, Module, Slice, Assert, Assign, Binary, Boolean, Call, Function, If, Null, Number, Record, Return, Say, String,
     Unary, Variable, While, Index, ListLiteral, For, Break, Continue, Logical, Coalesce, Lambda, Dictionary, SetItem, Try, Throw,
 )
 from nexpro.errors import EXECUTION_ERRORS
@@ -198,6 +198,19 @@ def _expression(node, lines, indent, allow_missing=False):
         inner = indent + "    "
         right = _expression(node.right, lines, inner)
         lines.emit(f"{inner}{temporary} = {right}", node)
+        return temporary
+    if isinstance(node, (OptionalMember, OptionalIndex)):
+        sequence = _expression(node.sequence, lines, indent)
+        temporary = f"_value_{len(lines)}"
+        lines.append(f"{indent}{temporary} = None")
+        lines.append(f"{indent}if {sequence} is not None:")
+        inner = indent + "    "
+        if isinstance(node, OptionalMember):
+            value = f"_record_field({sequence}, {node.name!r})"
+        else:
+            index = _expression(node.index, lines, inner)
+            value = f"_optional_index({sequence}, {index})"
+        lines.emit(f"{inner}{temporary} = {value}", node)
         return temporary
     if isinstance(node, Logical):
         left = _expression(node.left, lines, indent)

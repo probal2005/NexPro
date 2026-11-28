@@ -119,6 +119,13 @@ def _read_index(sequence, index, allow_missing=False):
     return sequence[index]
 
 
+def _optional_index(sequence, index):
+    try:
+        return _read_index(sequence, index, allow_missing=True)
+    except IndexError:
+        return None
+
+
 def _dict_values(mapping):
     if not isinstance(mapping, dict):
         raise TypeError("Expected a dictionary.")

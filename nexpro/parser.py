@@ -81,6 +81,8 @@ from nexpro.ast import (
     Import,
     Export,
     Member,
+    OptionalMember,
+    OptionalIndex,
     Slice,
     Assert,
     Try,
@@ -589,10 +591,16 @@ class Parser:
                 self.advance()
                 return Break() if token.value == "break" else Continue()
 
-            if following is not None and following.type in (LBRACKET, DOT):
+            if following is not None and following.type in (LBRACKET, DOT, QUESTION):
                 target = self.postfix()
                 if isinstance(target, Call):
                     return target
+                owner = target
+                while isinstance(owner, (Index, Member)):
+                    owner = owner.sequence
+                if isinstance(owner, (OptionalMember, OptionalIndex)):
+                    raise ParserError("Optional access cannot be an assignment target",
+                                      token.line, token.column, self.filename)
                 self.expect(ASSIGN, "Expected '=' after member or indexed target")
                 return SetItem(target, self.expression())
 
@@ -643,11 +651,17 @@ class Parser:
 
     def postfix(self):
         node = self.primary()
-        while self.match(LBRACKET, DOT):
+        while self.match(LBRACKET, DOT, QUESTION):
             bracket = self.previous()
+            optional = bracket.type == QUESTION
+            if optional:
+                if not self.match(LBRACKET, DOT):
+                    self.expect(DOT, "Expected '.' or '[' after '?'")
+                bracket = self.previous()
             if bracket.type == DOT:
                 name = self.expect(IDENTIFIER, "Expected field name")
-                node = self.locate(Member(node, name.value), bracket)
+                member = OptionalMember if optional else Member
+                node = self.locate(member(node, name.value), bracket)
                 continue
             index = None if self.check(COLON) else self.expression()
             if self.match(COLON):
@@ -657,7 +671,8 @@ class Parser:
                     step = self.expression()
                 index = self.locate(Slice(index, stop, step), bracket)
             self.expect(RBRACKET, "Expected ']' after index")
-            node = self.locate(Index(node, index), bracket)
+            access = OptionalIndex if optional else Index
+            node = self.locate(access(node, index), bracket)
         return node
 
     def multiplication(self):

@@ -9,6 +9,8 @@ from nexpro.ast import (
     Program,
     Module,
     Member,
+    OptionalMember,
+    OptionalIndex,
     Slice,
     Assert,
     Try,
@@ -44,7 +46,7 @@ from nexpro.data_builtins import DATA_BUILTINS, _argument_scope, _call_builtin, 
 from nexpro.errors import EXECUTION_ERRORS
 from nexpro.errors import RuntimeError as NexProRuntimeError
 from nexpro.runtime import Runtime
-from nexpro.standard import STANDARD_MODULES, _FunctionValue, _Record, _read_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
+from nexpro.standard import STANDARD_MODULES, _FunctionValue, _Record, _read_index, _optional_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
 
 
 BINARY_OPERATORS = {
@@ -142,6 +144,14 @@ class Interpreter:
                 self.modules[node.path] = module
             self.aliases[node.alias] = self.modules[node.path]
             return None
+
+        elif isinstance(node, (OptionalMember, OptionalIndex)):
+            sequence = self.visit(node.sequence)
+            if sequence is None:
+                return None
+            if isinstance(node, OptionalMember):
+                return _record_field(sequence, node.name)
+            return _optional_index(sequence, self.visit(node.index))
 
         elif isinstance(node, Member):
             sequence = node.sequence

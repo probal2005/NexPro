@@ -232,6 +232,18 @@ class Member(Expression):
         self.name = name
 
 
+class OptionalMember(Expression):
+    def __init__(self, sequence, name):
+        self.sequence = sequence
+        self.name = name
+
+
+class OptionalIndex(Expression):
+    def __init__(self, sequence, index):
+        self.sequence = sequence
+        self.index = index
+
+
 class Export(Statement):
     def __init__(self, names):
         self.names = names
