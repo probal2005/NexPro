@@ -131,7 +131,7 @@ def test_literals_default_output_and_version(tmp_path):
     assert result.stdout == 'quoted "text"\n1.5\n'
     result = run("nexpro", "version", cwd=tmp_path)
     assert result.stdout == f"NexPro {version('nexpro')}\n"
-    assert version("nexpro") == "5.0.0"
+    assert version("nexpro") == "5.1.0"
 
 
 def test_compile_cannot_overwrite_source(tmp_path):
@@ -665,3 +665,18 @@ def test_named_cases_show_failures_and_continue(tmp_path):
     assert "FAIL wrong" in result.stderr and "Expected:" in result.stderr
     assert "PASS right" in result.stdout
     assert "1 passed, 1 failed" in result.stdout
+
+
+def test_check_project_reports_independent_source_errors(tmp_path):
+    (tmp_path / "nexpro.toml").write_text('[project]\nentry = "main.pa"\n', encoding="utf-8")
+    (tmp_path / "main.pa").write_text('import "missing.pa" as missing\n', encoding="utf-8")
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_export.pa").write_text("export missing\n", encoding="utf-8")
+    result = run("nexpro", "check", "--project", "--json", cwd=tmp_path)
+    assert result.returncode == 1 and not result.stderr
+    problems = json.loads(result.stdout)["diagnostics"]
+    assert [(Path(item["filename"]).name, item["line"]) for item in problems] == [
+        ("main.pa", 1), ("test_export.pa", 1),
+    ]
+    assert all(item["hint"] for item in problems)

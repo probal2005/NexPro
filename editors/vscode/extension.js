@@ -14,19 +14,18 @@ function activate(context) {
   function refresh(uri) {
     if (!uri) return;
     const problems = new Map();
-    for (const item of checks.values()) {
+    for (const item of [...checks.values()].flat()) {
       if (item.uri.toString() === uri.toString()) problems.set(item.key, item.diagnostic);
     }
     if (problems.size) diagnostics.set(uri, [...problems.values()]);
     else diagnostics.delete(uri);
   }
 
-  function report(entry, item) {
-    const previous = checks.get(entry)?.uri;
-    if (item) checks.set(entry, item);
+  function report(entry, items = []) {
+    const previous = checks.get(entry) ?? [];
+    if (items.length) checks.set(entry, items);
     else checks.delete(entry);
-    refresh(previous);
-    refresh(item?.uri);
+    for (const item of [...previous, ...items]) refresh(item.uri);
   }
 
   async function check(document, manual) {
@@ -42,35 +41,37 @@ function activate(context) {
       const executable = config.get('executablePath');
       let stdout;
       try {
-        ({ stdout } = await run(executable, ['check', '--json', uri.fsPath], { timeout: 7000 }));
+        const args = ['check', '--json', uri.fsPath];
+        if (manual) args.push('--project');
+        ({ stdout } = await run(executable, args, { timeout: 7000 }));
       } catch (error) {
         if (error.code !== 1 || !error.stdout) throw error;
         stdout = error.stdout;
       }
       if (requests.get(entry) !== request) return;
       const result = JSON.parse(stdout);
-      const problem = result.diagnostics[0];
-      if (!problem) {
-        report(entry);
-        if (manual) void vscode.window.showInformationMessage('NexPro syntax check passed.');
+      report(entry, result.diagnostics.map(problem => {
+        const target = problem.filename ? vscode.Uri.file(problem.filename) : uri;
+        const line = Math.max(0, (problem.line ?? 1) - 1);
+        const column = Math.max(0, (problem.column ?? 1) - 1);
+        const message = [problem.message, problem.hint].filter(Boolean).join('\n');
+        const diagnostic = new vscode.Diagnostic(
+          new vscode.Range(line, column, line, column + 1),
+          message, vscode.DiagnosticSeverity.Error,
+        );
+        diagnostic.source = 'NexPro';
+        return { uri: target, key: JSON.stringify([line, column, message]), diagnostic };
+      }));
+      if (result.ok) {
+        if (manual) void vscode.window.showInformationMessage('NexPro project check passed.');
         return;
       }
-
-      const target = problem.filename ? vscode.Uri.file(problem.filename) : uri;
-      const line = Math.max(0, (problem.line ?? 1) - 1);
-      const column = Math.max(0, (problem.column ?? 1) - 1);
-      const diagnostic = new vscode.Diagnostic(
-        new vscode.Range(line, column, line, column + 1),
-        problem.message, vscode.DiagnosticSeverity.Error,
-      );
-      diagnostic.source = 'NexPro';
-      report(entry, { uri: target, key: JSON.stringify([line, column, problem.message]), diagnostic });
       if (manual) await vscode.commands.executeCommand('workbench.actions.view.problems');
     } catch {
       if (requests.get(entry) !== request) return;
       report(entry);
       if (manual) {
-        void vscode.window.showErrorMessage('NexPro check failed. Verify that nexpro.executablePath points to NexPro CLI 1.8 or later.');
+        void vscode.window.showErrorMessage('NexPro check failed. Verify that nexpro.executablePath points to NexPro CLI 5.1 or later.');
       }
     } finally {
       if (requests.get(entry) === request) requests.delete(entry);
@@ -131,7 +132,7 @@ function activate(context) {
       void check(document, false);
       for (const other of vscode.workspace.textDocuments) {
         const entry = other.uri.toString();
-        if (entry !== uri && checks.get(entry)?.uri.toString() === uri) void check(other, false);
+        if (entry !== uri && checks.get(entry)?.some(item => item.uri.toString() === uri)) void check(other, false);
       }
     }),
     vscode.workspace.onDidCloseTextDocument(document => {

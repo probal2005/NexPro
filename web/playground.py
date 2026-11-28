@@ -9,7 +9,7 @@ from nexpro.data_builtins import (
     _checkbox_field, _csv_field, _field_check, _field_label, _number_field, _select_field,
     _text_field, _validate_csv_download,
 )
-from nexpro.errors import NexProError
+from nexpro.errors import NexProError, diagnostic
 from nexpro.interpreter import Interpreter
 from nexpro.loader import load_program
 from nexpro.standard import _csv_parse
@@ -124,10 +124,12 @@ def run_playground(source, action, input_text="", modules_json="{}", trace_enabl
         elif len(trace_lines) == 500:
             trace_lines.append("Trace limited to 500 statements.")
 
-    def response(ok, error=None):
+    def response(ok, error=None, diagnostics=None):
         result = {"ok": ok, "output": output.getvalue()}
         if error is not None:
             result["error"] = error
+        if diagnostics is not None:
+            result["diagnostics"] = diagnostics
         if trace_enabled:
             result["trace"] = "\n".join(trace_lines)
         if preview is not None:
@@ -177,7 +179,7 @@ def run_playground(source, action, input_text="", modules_json="{}", trace_enabl
 
         tree = load_program(entry, read_source, packages=project.get("packages"))
         if action == "check":
-            return dumps({"ok": True, "output": "Syntax OK"})
+            return dumps({"ok": True, "output": "Syntax OK", "diagnostics": []})
         if action == "compile":
             return dumps({"ok": True, "output": compile_program(tree)})
         with redirect_stdout(output):
@@ -192,7 +194,7 @@ def run_playground(source, action, input_text="", modules_json="{}", trace_enabl
                 )
             interpreter.visit(tree)
     except NexProError as error:
-        return response(False, str(error))
+        return response(False, str(error), [diagnostic(error)] if action == "check" else None)
     except (ArithmeticError, ValueError, TypeError, RecursionError, IndexError, EOFError) as error:
         return response(False, f"NexPro Runtime Error: {error}")
     return response(True)

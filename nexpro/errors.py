@@ -10,13 +10,14 @@ class SourceError(NexProError):
 
     stage = "Source"
 
-    def __init__(self, message, line=0, column=0, filename=None):
+    def __init__(self, message, line=0, column=0, filename=None, hint=None):
         super().__init__(message)
         self.message = message
         self.line = line
         self.column = column
         self.filename = filename
         self.source_line = None
+        self.hint = hint
 
     def locate(self, source):
         lines = source.split("\n")
@@ -32,6 +33,8 @@ class SourceError(NexProError):
         if self.source_line is not None:
             prefix = self.source_line[:max(0, self.column - 1)].expandtabs(4)
             text.extend(["", self.source_line.expandtabs(4), " " * len(prefix) + "^"])
+        if self.hint:
+            text.append(f"Hint   : {self.hint}")
         text.append(rule)
         return "\n".join(text)
 
@@ -67,3 +70,18 @@ class RuntimeError(NexProError):
         lines = [f"NexPro Runtime Error: {self.message}"]
         lines.extend(f"  at {function} ({filename}:{line})" for function, filename, line in self.frames)
         return "\n".join(lines)
+
+
+def diagnostic(error, fallback=None):
+    """Serialize the same source diagnostic for the editor and Playground."""
+    if not isinstance(error, SourceError):
+        return {"message": str(error), "filename": str(fallback) if fallback else None}
+    result = {
+        "message": error.message,
+        "filename": error.filename,
+        "line": error.line,
+        "column": error.column,
+    }
+    if error.hint:
+        result["hint"] = error.hint
+    return result

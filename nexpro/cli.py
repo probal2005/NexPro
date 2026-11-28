@@ -9,10 +9,10 @@ from pathlib import Path
 
 from nexpro import __version__
 from nexpro.compiler import compile_program
-from nexpro.errors import NexProError, SourceError
+from nexpro.errors import NexProError, diagnostic
 from nexpro.interpreter import Interpreter
 from nexpro.loader import load_program as load_modules
-from nexpro.project import PackageGraph, find_project, init_project
+from nexpro.project import MANIFEST, PackageGraph, find_project, init_project
 from nexpro.standard import _configure_stdio
 
 
@@ -53,22 +53,41 @@ def run_file(filename, trace=None, project_root=None, graph=None):
     Interpreter(trace=trace).visit(load_program(Path(filename), project_root=project_root, graph=graph))
 
 
-def check_json(path, project_root=None, graph=None):
+def check_sources(source, whole_project, json_output):
+    errors = []
+    fallback = source.absolute() if source else Path.cwd() / MANIFEST
+    handled = (NexProError, OSError, UnicodeError, ValueError, RecursionError)
     try:
-        load_program(path, project_root=project_root, graph=graph)
-    except (NexProError, OSError, UnicodeError, ValueError, RecursionError) as error:
-        diagnostic = {"message": str(error)}
-        if isinstance(error, SourceError):
-            diagnostic = {
-                "message": error.message,
-                "filename": error.filename,
-                "line": error.line,
-                "column": error.column,
-            }
-        print(json.dumps({"ok": False, "diagnostics": [diagnostic]}))
-        return 1
-    print(json.dumps({"ok": True, "diagnostics": []}))
-    return 0
+        project = find_project(source.parent if source else None)
+        if project:
+            fallback = project.root / MANIFEST
+        if source is None and project is None:
+            raise NexProError("Provide a .pa file or run inside a NexPro project")
+        graph = PackageGraph(project) if project and project.dependencies else None
+        primary = source.resolve() if source else project.entry
+        paths = [primary]
+        if whole_project and project:
+            paths.extend([project.entry, *sorted(project.tests.rglob("test_*.pa"))])
+        for path in dict.fromkeys(paths):
+            try:
+                load_program(path, project_root=project.root if project else None, graph=graph)
+            except handled as error:
+                errors.append((error, path))
+    except handled as error:
+        errors.append((error, fallback))
+
+    unique = {}
+    for error, path in errors:
+        problem = diagnostic(error, path)
+        unique.setdefault(json.dumps(problem), error)
+    if json_output:
+        print(json.dumps({"ok": not unique, "diagnostics": [json.loads(key) for key in unique]}))
+    elif unique:
+        for error in unique.values():
+            print(error, file=sys.stderr)
+    else:
+        print("Syntax OK")
+    return int(bool(unique))
 
 
 def test_project():
@@ -145,6 +164,7 @@ def main(argv=None):
     run.add_argument("--trace", action="store_true", help="Print executed NexPro statements to stderr")
     check = commands.add_parser("check", help="Check syntax and imports without running")
     check.add_argument("source", type=Path, nargs="?")
+    check.add_argument("--project", action="store_true", help="Also check the project entry and test files")
     check.add_argument("--json", action="store_true", help="Print machine-readable diagnostics")
     compiler = commands.add_parser("compile", help="Compile a NexPro program to Python")
     compiler.add_argument("source", type=Path, nargs="?")
@@ -165,6 +185,9 @@ def main(argv=None):
     if args.command == "version":
         print(f"NexPro {__version__}")
         return 0
+
+    if args.command == "check":
+        return check_sources(args.source, args.project, args.json)
 
     if args.command == "debug-adapter":
         from nexpro.debug_adapter import serve_debug_adapter
@@ -209,11 +232,6 @@ def main(argv=None):
         if args.command == "run":
             trace = (lambda line: print(line, file=sys.stderr)) if args.trace else None
             run_file(args.source, trace=trace, project_root=root, graph=graph)
-        elif args.command == "check":
-            if args.json:
-                return check_json(args.source, project_root=root, graph=graph)
-            load_program(args.source, project_root=root, graph=graph)
-            print("Syntax OK")
         else:
             output = args.output or args.source.with_suffix(".py")
             python_source = compile_program(load_program(args.source, output=output, project_root=root, graph=graph))

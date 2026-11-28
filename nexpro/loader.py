@@ -42,7 +42,8 @@ def load_program(entry, read_source, filename_for=str, packages=None):
                         for name in node.names:
                             if name not in declarations or name in visible:
                                 problem = "Unknown export" if name not in declarations else "Duplicate export"
-                                error = ImportError(f"{problem} '{name}'", node.location[1], 1, filename)
+                                hint = "Declare a local function or record with this name." if name not in declarations else "Export each name once."
+                                error = ImportError(f"{problem} '{name}'", node.location[1], 1, filename, hint)
                                 error.locate(source)
                                 raise error
                             visible.add(name)
@@ -64,8 +65,8 @@ def load_program(entry, read_source, filename_for=str, packages=None):
         module = node.path
         path = normpath(join(dirname(importer), module))
 
-        def diagnostic(message):
-            error = ImportError(message, node.line, node.column, filename_for(importer))
+        def diagnostic(message, hint=None):
+            error = ImportError(message, node.line, node.column, filename_for(importer), hint)
             error.locate(source)
             return error
 
@@ -95,11 +96,13 @@ def load_program(entry, read_source, filename_for=str, packages=None):
                 module_source = parsed[path][0] if path in parsed else read_source(path)
             except (OSError, UnicodeError) as error:
                 message = error.strerror if isinstance(error, OSError) and error.strerror else str(error)
-                raise diagnostic(f"Cannot read module '{path}': {message}") from error
+                raise diagnostic(f"Cannot read module '{path}': {message}",
+                                 "Check the module filename and its path relative to this file.") from error
             if node.alias is None:
                 statements = load(path, module_source, loaded)
                 if path in exports:
-                    raise diagnostic("A module with explicit exports must be imported with an alias")
+                    raise diagnostic("A module with explicit exports must be imported with an alias",
+                                     f'Use import "{module}" as module_name.')
                 return statements
             modules[path] = load(path, module_source, set())
         imported = Module(node.alias, path)
