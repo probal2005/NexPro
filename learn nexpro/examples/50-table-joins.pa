@@ -1,0 +1,7 @@
+import "std/table" as table
+orders = [{"sku": "A"}, {"sku": "Z"}]
+catalog = [{"sku": "A", "price": 5}, {"sku": "A", "price": 6}, {"sku": "B", "price": 9}]
+report = table.join(orders, catalog, "sku")
+say table.duplicates(catalog, "sku")
+say len(report["matches"])
+say [row["sku"] for row in report["left_only"]]

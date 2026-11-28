@@ -1,0 +1,14 @@
+record Charge(amount: integer)
+record Refund(amount: integer)
+type Event = Charge | Refund
+
+function signed(event: Event) -> integer
+    match event
+        case is Charge as charge
+            return charge.amount
+        case is Refund as refund
+            return -refund.amount
+    end
+end
+
+say signed(Charge(20)) + signed(Refund(5))

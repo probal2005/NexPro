@@ -2,7 +2,7 @@
 
 [← Previous lesson](23-capstone.md) · [Course index](README.md) · [Next lesson →](25-optional-values.md)
 
-Introduced in NexPro 3.7.
+This lesson covers basic collection helpers. Continue with [callbacks](40-callbacks.md) for mapping and filtering, or see the [module inventory](language-inventory.md#standard-modules) for all exports.
 
 Collection helpers clean text, edit lists, and combine dictionaries.
 

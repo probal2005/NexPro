@@ -1,22 +1,15 @@
 # Learn NexPro
 
-A complete course for NexPro 5.4, from your first `.pa` program to a shareable
-CSV inventory tool. Each of the 38 lessons includes definitions, syntax, use
-cases, advantages, limitations, a runnable example, expected output, and an
-exercise with an answer.
+Learn NexPro 6.0 in 51 numbered lessons, from your first program to a
+supplier reconciliation report. Start at lesson 01 or jump to the 6.0 topics
+and try them with the advanced projects.
 
-Open the [NexPro Playground](https://nexpro-playground.vercel.app/) to follow along
-in your browser, or use the [CLI installation guide](../docs/HELP.md) to run
+Use the [NexPro Playground](https://nexpro-playground.vercel.app/) to follow along
+in your browser, or install the [NexPro 6.0 CLI](../docs/HELP.md) to run and compile
 the examples locally.
 
-| Language component | Count | What is included |
-|---|---:|---|
-| Literal value types | 7 | Integer, float, string, boolean, list, dictionary, null |
-| Distinct expression operators | 16 | 7 arithmetic symbols, 6 comparisons, and 3 logical operators. Unary signs reuse + and -. |
-| Statement forms | 12 | Assignment, say, if, while, for, break, continue, assert, return, try/catch, throw, standalone call |
-| Top-level constructs | 4 | Function definition, import, export, and record declaration |
-| Built-in functions | 27 | 5 general, 5 string, 7 list, 2 dictionary, and 8 form and CSV functions |
-| Standard modules | 3 | Math, JSON, and CSV provide 7 functions in total |
+The [language inventory](language-inventory.md) lists built-ins, standard
+modules, operator groups, and the lesson that covers each topic.
 
 ## Foundations
 
@@ -80,6 +73,23 @@ the examples locally.
 38. [Reuse, test, and share an invoice project](38-invoice-project.md)
 
 39. [Check, debug, and validate a two-CSV project](39-diagnostics-and-csv.md)
+
+## Data processing in NexPro 6.0
+
+40. [Callbacks and anonymous functions](40-callbacks.md)
+41. [Function annotations and nullable types](41-function-types.md)
+42. [Optional access and safe numeric parsing](42-optional-access.md)
+43. [Typed lists and dictionaries](43-typed-collections.md)
+44. [List and dictionary comprehensions](44-comprehensions.md)
+45. [Destructuring and string interpolation](45-destructuring-interpolation.md)
+46. [Exact decimal arithmetic and rounding](46-decimals.md)
+47. [ISO dates and day intervals](47-dates.md)
+48. [Convert nested dictionaries into records](48-nested-conversion.md)
+49. [Unions, pattern matching, and type aliases](49-unions-matching-aliases.md)
+50. [Table joins and duplicate keys](50-table-joins.md)
+51. [Capstone — reconcile supplier CSVs](51-supplier-reconciliation.md)
+
+Use the [advanced project lab](advanced-project-lab.md) to practice with ten live projects.
 
 ## References
 

@@ -1,0 +1,6 @@
+import "std/list" as lists
+[sku, quantity] = ["A-12", 4]
+say f"{sku}: {quantity} units"
+for [index, item] in lists.enumerate(["apples", "rice"])
+    say f"{{{index + 1}}} {item}"
+end

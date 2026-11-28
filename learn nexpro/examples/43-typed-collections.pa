@@ -1,0 +1,10 @@
+function count_stock(rows: dictionary[string, list[integer]]) -> integer
+    return len(rows["A"])
+end
+
+say count_stock({"A": [2, 3]})
+try
+    say count_stock({"A": [2, "three"]})
+catch (error)
+    say error["details"]["path"]
+end

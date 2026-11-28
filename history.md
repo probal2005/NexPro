@@ -39,6 +39,8 @@ lexer, grammar, and abstract syntax tree.
 | **4.7–4.9** | Records gained named business rules, atomic updates, and nested types with error paths such as `customer.email`. | [4.7.0](https://github.com/probal2005/NexPro/releases/tag/v4.7.0) · [4.9.0](https://github.com/probal2005/NexPro/releases/tag/v4.9.0) |
 | **4.9.1 · 28 November 2026** | Adopted Apache 2.0, fixed form previews in imported modules, and preserved large integer results in browser reports. The Playground began serving its own pinned runtime, and browser tests joined GitHub CI. | [4.9.1](https://github.com/probal2005/NexPro/releases/tag/v4.9.1) |
 | **4.10–5.0** | Added explicit module exports, reusable local packages, named tests, and portable Playground projects. The invoice project demonstrates running, testing, and sharing a multi-file tool. | [5.0.0](https://github.com/probal2005/NexPro/releases/tag/v5.0.0) |
+| **5.1–5.14** | Added project diagnostics, named-test traces, CSV validation, package version checks, callbacks, typed and nullable values, optional access, and list comprehensions. | [5.14.0](https://github.com/probal2005/NexPro/releases/tag/v5.14.0) |
+| **6.0** | Added exact decimals, calendar dates, dictionary comprehensions, destructuring, interpolation, pattern matching, type aliases, and table joins. A supplier reconciliation program demonstrates the new features together. | [6.0.0](https://github.com/probal2005/NexPro/releases/tag/v6.0.0) |
 
 ## Projects and learning
 
@@ -46,7 +48,7 @@ By version 4.9.1, NexPro had **25 repository projects with live demos** and
 **37 English lessons**. The project collection grew from small calculators
 into a multi-warehouse fulfillment planner, a critical path scheduler, and a
 booking optimizer. Learn NexPro follows a similar progression from a first
-program to publishing a validated invoice tool.
+program to publishing a validated invoice tool. The NexPro 6.0 collection grew to **35 repository projects** and **51 English lessons**, including a supplier reconciliation capstone and ten advanced practice projects.
 
 [Live projects](https://nexpro-playground.vercel.app/#live-projects) · [Project source](projects/README.md) · [Learn NexPro](learn%20nexpro/README.md)
 

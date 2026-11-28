@@ -1,0 +1,6 @@
+import "std/date" as dates
+start = dates.parse("2024-02-28")
+finish = dates.add_days(start, 2)
+say finish
+say dates.days_between(start, finish)
+say dates.days_between(finish, start)

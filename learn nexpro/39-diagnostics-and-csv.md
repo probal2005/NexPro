@@ -43,3 +43,5 @@ run `nexpro deps` to see the version loaded from the package directory and
 the range required by the tool. Change the lower bound to `>=2.0.0` and run
 `nexpro check --project`. The diagnostic names the package and its version.
 Restore the original range and run the named tests.
+
+[Course index](README.md) · [Next lesson →](40-callbacks.md)

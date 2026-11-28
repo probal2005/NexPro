@@ -2,7 +2,7 @@
 
 [← Previous lesson](02-variables.md) · [Course index](README.md) · [Next lesson →](04-input-output.md)
 
-NexPro 3.8 has seven value types you can write directly as literals.
+NexPro 6.0 has seven value types you can write directly as literals. See the [language inventory](language-inventory.md) for values created through modules and declarations, including decimals, dates, and records.
 
 ## Types and syntax
 

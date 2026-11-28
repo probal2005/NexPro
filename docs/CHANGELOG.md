@@ -4,6 +4,11 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## NexPro 6.0 repository updates
+
+- Added ten advanced projects with editable live demos and documented samples.
+- Updated Learn NexPro to 51 lessons with a language inventory and an advanced project lab.
+
 ## v6.0.0
 
 - Added dictionary comprehensions, list destructuring, string interpolation, and collection helpers.

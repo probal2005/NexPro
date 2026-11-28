@@ -1,0 +1,4 @@
+rows = [["A", 3], ["B", 0], ["A", 4]]
+say [sku for [sku, quantity] in rows if quantity == 0]
+say {sku: quantity for [sku, quantity] in rows}
+say {sku: quantity for [sku, quantity] in rows if quantity > 0}

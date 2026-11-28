@@ -1,5 +1,19 @@
 # Upgrade NexPro
 
+## Upgrade to NexPro 6.0
+
+Install the [6.0 wheel and VSIX](https://github.com/probal2005/NexPro/releases/tag/v6.0.0)
+and confirm the version with `nexpro version`. Run `nexpro check --project`
+and `nexpro test` in each project with a manifest. Regenerate existing
+standalone Python from the original `.pa` source to use the 6.0 language
+features in that output.
+
+Use decimal text for exact financial inputs and format decimals before JSON
+serialization. When a lookup assumes unique keys, check duplicates before
+using a dictionary comprehension or join. Follow the
+[supplier reconciliation capstone](../learn%20nexpro/51-supplier-reconciliation.md)
+for a worked example with typed records, dates, and table joins.
+
 ## Upgrade to NexPro 5.4
 
 Install the [5.4 wheel and VSIX](https://github.com/probal2005/NexPro/releases/tag/v5.4.0).

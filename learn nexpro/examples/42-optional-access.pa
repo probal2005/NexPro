@@ -1,0 +1,5 @@
+import "std/text" as text
+row = {"quantity": "0", "rate": "bad"}
+say text.parse_int(row["quantity"]) ?? 5
+say text.parse_float(row["rate"]) ?? 1.5
+say row?["sku"] ?? "Unassigned"

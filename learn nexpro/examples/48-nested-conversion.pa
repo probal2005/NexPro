@@ -1,0 +1,10 @@
+import "std/record" as records
+record Line(sku: string, quantity: integer)
+record Batch(items: list[Line])
+batch = records.from_dict("Batch", {"items": [{"sku": "A", "quantity": 3}]})
+say batch.items[0].sku
+try
+    records.from_dict("Batch", {"items": [{"sku": "B", "quantity": "bad"}]})
+catch (error)
+    say error["details"]["path"]
+end

@@ -32,12 +32,16 @@ Use `py -3` for Python commands if `python` is unavailable.
 | `nexpro run file.pa` | Interpret the program. Add `--trace` to print executed source locations to standard error. |
 | `nexpro check file.pa` | Validate syntax and imports without executing statements. Add `--json` for editor integration. |
 | `nexpro compile file.pa -o file.py` | Generate a Python script. Omit `-o` to replace the source extension with `.py` in the output path. |
+| `nexpro init my-project` | Create a project manifest and starter program. |
+| `nexpro test` | Run native tests and named manifest cases. |
+| `nexpro deps` | Show resolved local packages, versions, and version constraints. |
+| `nexpro bundle` | Write a portable Playground project bundle to standard output. |
 | `nexpro version` | Print the installed version. |
 | `nexpro help` | List available commands. Use `--help` after a command for its options. |
 
 To install from a repository checkout, run `python -m pip install .` from its
 root inside your environment. The [tutorial](tutorial.md) starts with a
-Hello World program you can create in any directory.
+Hello World program you can create in any directory. Continue with [Learn NexPro 6.0](../learn%20nexpro/README.md) or try the [advanced project lab](../learn%20nexpro/advanced-project-lab.md).
 
 ### Build a browser tool with NexPro
 

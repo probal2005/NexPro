@@ -14,8 +14,10 @@ declarations, or use the same program from a terminal or as standalone Python.
 
 ## Learn NexPro
 
-Follow the [Learn NexPro course](learn%20nexpro/README.md) from
-your first `.pa` program to a shareable CSV inventory tool.
+Follow the [51-lesson Learn NexPro 6.0 course](learn%20nexpro/README.md) from
+your first `.pa` program to a supplier reconciliation report. Use the
+[language inventory](learn%20nexpro/language-inventory.md) as a reference
+and the [advanced project lab](learn%20nexpro/advanced-project-lab.md) for practice.
 
 ## Built with NexPro
 
@@ -111,6 +113,8 @@ imports other `.pa` files.
 | Relative imports and independent module namespaces | [Import math functions](examples/imports.pa) · [Module aliases](examples/namespaces.pa) |
 | Ranges, slicing, and list sorting | [Ranked scores](examples/ranked_scores.pa) |
 | Standard math and JSON modules | [JSON student report](examples/json_report.pa) |
+| Typed collections, comprehensions, and optional access | [Learn NexPro data processing lessons](learn%20nexpro/README.md#data-processing-in-nexpro-60) |
+| Exact decimals, dates, union types, and table joins | [Supplier reconciliation](examples/supplier-reconciliation/) |
 
 The example below stores a student's name and scores in a dictionary, then uses
 a function and a loop to calculate the average.

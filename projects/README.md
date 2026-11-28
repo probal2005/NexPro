@@ -36,6 +36,8 @@ These projects use recent language features. Select a live form to try any of th
 
 ## Advanced projects using NexPro 6.0
 
+Follow the [advanced project lab](../learn%20nexpro/advanced-project-lab.md) for an input change to try in each demo.
+
 | Project | What it does | Live demo |
 | --- | --- | --- |
 | [Purchase Price Audit](purchase-price-audit/) | Compare ordered prices against billed prices and flag unmatched or duplicate SKUs. | [Open](https://nexpro-playground.vercel.app/projects/purchase-price-audit/) |

@@ -1,0 +1,5 @@
+import "std/decimal" as money
+say money.format(money.parse("0.10") + money.parse("0.20"))
+amount = money.parse("1.225")
+say money.format(money.round(amount, 2))
+say money.format(money.round(amount, 2, "half_up"))

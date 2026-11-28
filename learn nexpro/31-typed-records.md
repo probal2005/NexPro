@@ -16,7 +16,7 @@ A field annotation checks the type of a value at construction and reassignment.
 
 Prevent amounts read as CSV text from being used as integers by accident.
 
-A failed reassignment preserves the previous value. A type annotation does not convert values or inspect elements inside a list.
+A failed reassignment preserves the previous value. A plain list annotation checks the outer value. Use a [typed list](43-typed-collections.md) to check its elements, or [record conversion](48-nested-conversion.md) to construct nested records explicitly.
 
 ## Try it
 

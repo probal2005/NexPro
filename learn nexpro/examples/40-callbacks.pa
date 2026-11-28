@@ -1,0 +1,5 @@
+import "std/list" as lists
+limit = 2
+kept = lists.filter([1, 2, 3, 4], |n| n > limit)
+say lists.map(kept, |n| n * 2)
+say lists.reduce(kept, |total, n| total + n, 0)

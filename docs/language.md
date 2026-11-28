@@ -620,6 +620,8 @@ default. See the [Inventory Reconciliation project](../projects/inventory-reconc
 
 ## NexPro 6.0 data transformations
 
+For step-by-step exercises, see the [Learn NexPro 6.0 lessons](../learn%20nexpro/README.md#data-processing-in-nexpro-60).
+
 ### Dictionary comprehensions and destructuring
 
 `{row["sku"]: row["quantity"] for row in rows if row["quantity"] > 0}`

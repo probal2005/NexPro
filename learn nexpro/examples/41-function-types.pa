@@ -1,0 +1,7 @@
+function discount(rate: integer? = 5) -> integer?
+    return rate
+end
+
+say discount()
+say discount(null)
+say discount(0)
