@@ -35,6 +35,9 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run build

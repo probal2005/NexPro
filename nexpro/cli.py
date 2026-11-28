@@ -108,7 +108,7 @@ def test_project():
                 failures += 1
                 print(f"FAIL {case['name']}\n{error}", file=sys.stderr)
                 continue
-            actual = output.getvalue()
+            actual = output.getvalue().replace("\r\n", "\n")
             expected = case["expected"].replace("\r\n", "\n")
             if actual != expected:
                 failures += 1
@@ -193,7 +193,11 @@ def main(argv=None):
                 print(json.dumps(bundle_project(project), ensure_ascii=False))
                 return 0
             graph = PackageGraph(project)
-            print(json.dumps(graph.imports, indent=2))
+            resolved = {
+                scope: {name: graph.source_path(path)[1].as_posix() for name, path in links.items()}
+                for scope, links in graph.imports.items()
+            }
+            print(json.dumps(resolved, indent=2))
             return 0
         project = find_project(args.source.parent if args.source is not None else None)
         graph = PackageGraph(project) if project and project.dependencies else None

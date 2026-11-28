@@ -1,5 +1,14 @@
 # Upgrade NexPro
 
+## Upgrade to NexPro 5.0
+
+Install the [5.0 wheel and VSIX](https://github.com/probal2005/NexPro/releases/tag/v5.0.0).
+Existing imports keep their behavior when the target has no explicit exports.
+If you add an export list, update imports of that module to use an alias and
+list every public function or record constructor. Existing project manifests
+and native tests remain supported. Add named cases and local dependencies
+when the project needs them. See the [worked invoice project](../learn%20nexpro/38-invoice-project.md).
+
 ## Upgrade to NexPro 4.9.1
 
 Install the [4.9.1 wheel and matching VS Code extension](https://github.com/probal2005/NexPro/releases/tag/v4.9.1).

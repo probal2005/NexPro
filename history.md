@@ -38,6 +38,7 @@ lexer, grammar, and abstract syntax tree.
 | **4.1–4.6** | Structured errors and named arguments made validation easier to handle. Records gained required fields, defaults, type annotations, dot access, and dictionary conversion. | [4.1.0](https://github.com/probal2005/NexPro/releases/tag/v4.1.0) · [4.6.0](https://github.com/probal2005/NexPro/releases/tag/v4.6.0) |
 | **4.7–4.9** | Records gained named business rules, atomic updates, and nested types with error paths such as `customer.email`. | [4.7.0](https://github.com/probal2005/NexPro/releases/tag/v4.7.0) · [4.9.0](https://github.com/probal2005/NexPro/releases/tag/v4.9.0) |
 | **4.9.1 · 28 November 2026** | Adopted Apache 2.0, fixed form previews in imported modules, and preserved large integer results in browser reports. The Playground began serving its own pinned runtime, and browser tests joined GitHub CI. | [4.9.1](https://github.com/probal2005/NexPro/releases/tag/v4.9.1) |
+| **4.10–5.0** | Added explicit module exports, reusable local packages, named tests, and portable Playground projects. The invoice project demonstrates running, testing, and sharing a multi-file tool. | [5.0.0](https://github.com/probal2005/NexPro/releases/tag/v5.0.0) |
 
 ## Projects and learning
 

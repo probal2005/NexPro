@@ -4,6 +4,23 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v5.0.0
+
+- Verified the project workflow across the CLI, generated Python, and the browser.
+- Added a reusable invoice package, a second consumer, and a Learn NexPro walkthrough.
+
+## v4.12.0
+
+- Added named manifest tests and portable Playground bundles.
+
+## v4.11.0
+
+- Added local package dependencies and the `nexpro deps` command.
+
+## v4.10.0
+
+- Added explicit module exports for functions and record constructors.
+
 ## v4.9.1
 
 - Forms declared in aliased modules now render and receive the submitted values.

@@ -1,8 +1,9 @@
 # NexPro grammar
 
 ```text
-program        -> (import | function | record | statement)* EOF
+program        -> (import | export | function | record | statement)* EOF
 import         -> "import" STRING ("as" IDENTIFIER)?
+export         -> "export" IDENTIFIER ("," IDENTIFIER)*
 function       -> "function" IDENTIFIER "(" parameters? ")" function_body "end"
 record         -> "record" IDENTIFIER "(" fields? ")" rule*
 rule           -> "where" STRING "," expression "," STRING

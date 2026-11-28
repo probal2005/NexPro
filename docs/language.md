@@ -375,3 +375,21 @@ checks, and rules. A structured error from nested conversion includes
 `details["path"]`, such as `customer.email`. Rules are checked when the
 record that defines them is constructed or updated. Mutating an inner record
 runs its own rules. See [the nested invoice example](../examples/nested_invoice.pa).
+
+## Explicit module exports
+
+Write `export name, OtherName` at the top level to expose functions or
+record constructors. Each name must be declared in that module. An explicit
+export list keeps helpers and globals private to the module. Import that
+module with an alias. Modules without an export list preserve the legacy
+behavior of aliased and unaliased imports.
+
+## Local packages
+
+Use a top-level `[dependencies]` table in `nexpro.toml` to map dependency
+names to directories relative to the manifest. Each dependency has its own
+project manifest and an existing `.pa` entry. A sibling package path is
+supported. Import an entry with an alias, for example
+`import "pkg/rules" as rules`. A package resolves its own dependency names
+and relative imports. Run `nexpro deps` to inspect resolved entry points and
+diagnose missing dependencies or cycles.

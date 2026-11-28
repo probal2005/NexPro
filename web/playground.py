@@ -157,7 +157,7 @@ def run_playground(source, action, input_text="", modules_json="{}", trace_enabl
             for case in cases:
                 result = loads(run_playground(source, "run", case["input"], modules_json, project_json=project_json))
                 expected = case["expected"].replace("\r\n", "\n")
-                if result["ok"] and result["output"] == expected:
+                if result["ok"] and result["output"].replace("\r\n", "\n") == expected:
                     lines.append(f"PASS {case['name']}")
                 else:
                     failures += 1

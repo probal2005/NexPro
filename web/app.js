@@ -11,6 +11,7 @@ const projectItems = [...document.querySelectorAll('#live-projects li')];
 const projectEmpty = document.querySelector('#project-empty');
 const openBundle = document.querySelector('#open-bundle');
 const runTests = document.querySelector('#run-tests');
+const sourceName = document.querySelector('#source-name');
 const source = document.querySelector('#source');
 const programInput = document.querySelector('#program-input');
 const csvFile = document.querySelector('#csv-file');
@@ -248,6 +249,7 @@ async function shareCurrentCode(standalone) {
 function openProject(bundle) {
   exampleRequest?.abort();
   project = bundle.project;
+  sourceName.textContent = project?.entry ?? 'playground.pa';
   source.value = bundle.source;
   exampleModules = bundle.modules;
   moduleFiles.value = '';
@@ -336,6 +338,7 @@ examples.addEventListener('change', async () => {
     source.value = program.source;
     exampleModules = program.modules;
     project = undefined;
+    sourceName.textContent = 'playground.pa';
     if (isProject || !programInput.value || programInput.value === sampleInput) {
       sampleInput = program.input;
       programInput.value = sampleInput;

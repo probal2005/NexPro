@@ -1,0 +1,22 @@
+[project]
+name = "invoice-tool"
+entry = "main.pa"
+
+[dependencies]
+rules = "../invoice-rules"
+
+[cases.mixed_rows]
+input = '''"number,amount_cents\nINV-1,1800\nINV-2,bad\nINV-3,1200"
+'''
+stdout = """Accepted: 2
+Rejected: 1
+Net cents: 2700
+"""
+
+[cases.empty_csv]
+input = '''"number,amount_cents"
+'''
+stdout = """Accepted: 0
+Rejected: 0
+Net cents: 0
+"""

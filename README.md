@@ -57,11 +57,11 @@ or attach imported sibling `.pa` files. Select **Stop** to interrupt a running p
 ### Install the CLI
 
 Use Python 3.11 or later. Download the wheel from the
-[4.12.0 release](https://github.com/probal2005/NexPro/releases/tag/v4.12.0),
+[5.0.0 release](https://github.com/probal2005/NexPro/releases/tag/v5.0.0),
 then run these commands from your download directory.
 
 ```sh
-python -m pip install ./nexpro-4.12.0-py3-none-any.whl
+python -m pip install ./nexpro-5.0.0-py3-none-any.whl
 nexpro version
 ```
 
@@ -133,7 +133,9 @@ Ada
 | `nexpro check file.pa` | Check syntax and imports without running the program. Add `--json` for editor integration. |
 | `nexpro compile file.pa -o file.py` | Generate standalone Python. Omit `-o` to write a sibling `.py` file. |
 | `nexpro init my-project` | Create a starter file and project manifest. |
-| `nexpro test` | Run a project’s `test_*.pa` files. |
+| `nexpro test` | Run native test files and named manifest cases. |
+| `nexpro deps` | Inspect declared local package dependencies. |
+| `nexpro bundle` | Write a portable Playground project bundle to standard output. |
 | `nexpro version` | Print the installed version. |
 | `nexpro help` | List the available commands. |
 
@@ -142,6 +144,8 @@ the interpreter and generated Python report NexPro source locations and
 function call frames. Execution traces show statements as they run, including
 statements inside imported functions. In the browser, enable **Trace execution**
 before selecting **Run code**.
+
+Try the [reusable invoice package workflow](learn%20nexpro/38-invoice-project.md) to connect these commands.
 
 ## Documentation and editor support
 

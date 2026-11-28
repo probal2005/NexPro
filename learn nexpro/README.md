@@ -1,7 +1,7 @@
 # Learn NexPro
 
-A complete course for NexPro 4.9, from your first `.pa` program to a shareable
-CSV inventory tool. Each of the 37 lessons includes definitions, syntax, use
+A complete course for NexPro 5.0, from your first `.pa` program to a shareable
+CSV inventory tool. Each of the 38 lessons includes definitions, syntax, use
 cases, advantages, limitations, a runnable example, expected output, and an
 exercise with an answer.
 
@@ -14,7 +14,7 @@ the examples locally.
 | Literal value types | 7 | Integer, float, string, boolean, list, dictionary, null |
 | Distinct expression operators | 16 | 7 arithmetic symbols, 6 comparisons, and 3 logical operators. Unary signs reuse + and -. |
 | Statement forms | 12 | Assignment, say, if, while, for, break, continue, assert, return, try/catch, throw, standalone call |
-| Top-level constructs | 3 | Function definition, import, and record declaration |
+| Top-level constructs | 4 | Function definition, import, export, and record declaration |
 | Built-in functions | 27 | 5 general, 5 string, 7 list, 2 dictionary, and 8 form and CSV functions |
 | Standard modules | 3 | Math, JSON, and CSV provide 7 functions in total |
 
@@ -76,6 +76,8 @@ the examples locally.
 36. [Nested records and error paths](36-nested-records.md)
 
 37. [Capstone — publish a validated invoice tool](37-invoice-workflow.md)
+
+38. [Reuse, test, and share an invoice project](38-invoice-project.md)
 
 ## References
 

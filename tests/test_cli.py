@@ -131,7 +131,7 @@ def test_literals_default_output_and_version(tmp_path):
     assert result.stdout == 'quoted "text"\n1.5\n'
     result = run("nexpro", "version", cwd=tmp_path)
     assert result.stdout == f"NexPro {version('nexpro')}\n"
-    assert version("nexpro") == "4.12.0"
+    assert version("nexpro") == "5.0.0"
 
 
 def test_compile_cannot_overwrite_source(tmp_path):
@@ -610,3 +610,58 @@ def test_bill_splitter_example(bill, people, expected, tmp_path):
         result = run(*args, cwd=tmp_path, input_text=stdin)
         assert result.returncode == 0, result.stderr
         assert json.loads(result.stdout) == expected
+
+
+def test_project_packages_named_cases_and_standalone_compilation(tmp_path):
+    repo = Path(__file__).resolve().parents[1]
+    examples = repo / "examples" / "project-workflow"
+    tool = examples / "invoice-tool"
+    check = examples / "invoice-check"
+    result = run("nexpro", "deps", cwd=tool)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)[""]["rules"].endswith("/invoice.pa")
+    for directory in (tool, check):
+        result = run("nexpro", "test", cwd=directory)
+        assert result.returncode == 0, result.stderr
+        assert "PASS " in result.stdout
+    bundle = run("nexpro", "bundle", cwd=tool)
+    assert bundle.returncode == 0, bundle.stderr
+    payload = json.loads(bundle.stdout)
+    assert payload["project"]["entry"] == "main.pa"
+    assert len(payload["project"]["cases"]) == 2
+    assert any(name.endswith("/invoice.pa") for name in payload["modules"])
+    path = tmp_path / "invoice.py"
+    result = run("nexpro", "compile", "-o", str(path), cwd=tool)
+    assert result.returncode == 0, result.stderr
+    case = payload["project"]["cases"][0]
+    compiled = subprocess.run([sys.executable, "-I", "-S", str(path)], input=case["input"], capture_output=True, text=True)
+    assert compiled.returncode == 0 and compiled.stdout == case["expected"]
+
+
+def test_deps_reports_missing_and_circular_packages(tmp_path):
+    app = tmp_path / "app"
+    rules = tmp_path / "rules"
+    app.mkdir()
+    (app / "nexpro.toml").write_text('[project]\nentry = "main.pa"\n[dependencies]\nrules = "../rules"\n')
+    missing = run("nexpro", "deps", cwd=app)
+    assert missing.returncode == 1
+    assert "Missing local package 'rules'" in missing.stderr
+    rules.mkdir()
+    (rules / "nexpro.toml").write_text('[project]\nentry = "main.pa"\n[dependencies]\napp = "../app"\n')
+    (rules / "main.pa").write_text('say 1\n')
+    cycle = run("nexpro", "deps", cwd=app)
+    assert cycle.returncode == 1
+    assert "Circular package dependency" in cycle.stderr
+
+
+def test_named_cases_show_failures_and_continue(tmp_path):
+    (tmp_path / "main.pa").write_text("say input()\n")
+    (tmp_path / "nexpro.toml").write_text(
+        '[project]\nentry = "main.pa"\n[cases.wrong]\ninput = "A"\nstdout = "B\\n"\n'
+        '[cases.right]\ninput = "C"\nstdout = "C\\n"\n'
+    )
+    result = run("nexpro", "test", cwd=tmp_path)
+    assert result.returncode == 1
+    assert "FAIL wrong" in result.stderr and "Expected:" in result.stderr
+    assert "PASS right" in result.stdout
+    assert "1 passed, 1 failed" in result.stdout

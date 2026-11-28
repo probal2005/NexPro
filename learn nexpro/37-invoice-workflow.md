@@ -1,6 +1,6 @@
 # 37. Capstone — publish a validated invoice tool
 
-[← Previous lesson](36-nested-records.md) · [Course index](README.md)
+[← Previous lesson](36-nested-records.md) · [Course index](README.md) · [Next lesson →](38-invoice-project.md)
 
 Build a shareable tool that imports invoices, applies a percentage discount,
 and downloads the accepted invoices. Use NexPro 4.9.1 or later.

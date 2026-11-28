@@ -1,14 +1,14 @@
-# Install and use NexPro 4.12
+# Install and use NexPro 5.0
 
-Use Python 3.11 or later. Download `nexpro-4.12.0-py3-none-any.whl` from the
-[GitHub release](https://github.com/probal2005/NexPro/releases/tag/v4.12.0)
+Use Python 3.11 or later. Download `nexpro-5.0.0-py3-none-any.whl` from the
+[GitHub release](https://github.com/probal2005/NexPro/releases/tag/v5.0.0)
 and open a terminal in the download directory.
 
 ## macOS and Linux
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install ./nexpro-4.12.0-py3-none-any.whl
+.venv/bin/python -m pip install ./nexpro-5.0.0-py3-none-any.whl
 source .venv/bin/activate
 nexpro version
 ```
@@ -17,11 +17,11 @@ nexpro version
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .\nexpro-4.12.0-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install .\nexpro-5.0.0-py3-none-any.whl
 .\.venv\Scripts\nexpro.exe version
 ```
 
-The version command prints `NexPro 4.12.0`. On Windows, use
+The version command prints `NexPro 5.0.0`. On Windows, use
 `.\.venv\Scripts\nexpro.exe` in place of `nexpro` if the environment is inactive.
 Use `py -3` for Python commands if `python` is unavailable.
 
@@ -99,3 +99,24 @@ are limited to 512 KB per file and 512 KB total per run for downloads.
 Try **Inventory CSV form**. Its CSV header is `sku,stock,minimum,target`.
 For example, the row `A-01,2,4,10` produces a reorder quantity of 8 in
 `reorder.csv`. Messages about stock values count data rows starting at one.
+
+## Test and share a multi-file project
+
+In `nexpro.toml`, define `[cases.case_name]` with optional `input` and
+required `stdout` strings. Include the final newline in the expected text
+when the program uses `say` or `result()`. Run `nexpro test` to execute
+these named cases alongside existing `test_*.pa` files. Each case starts
+with fresh program state.
+
+Run `nexpro bundle > project.json` in the project directory. Under
+**Inputs & files**, choose **Open project bundle** in the Playground.
+Use **Run code** with the first declared sample, **More → Run project tests**
+to run the bundled cases, or **Preview tool** to use the generated form.
+
+**Share code** and **Share tool** include the source, reachable modules,
+and declared fixtures. Live form entries, the current Program input, and
+files selected in the browser stay out of the link. Put only public sample
+data in manifest cases you intend to share. For projects too large for a
+12,000-byte link payload, share the bundle file. The browser accepts
+bundles up to 512 KB and runs up to 30 named cases. Native test files run
+through the CLI.

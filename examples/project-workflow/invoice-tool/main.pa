@@ -1,0 +1,35 @@
+import "pkg/rules" as rules
+import "std/csv" as csv
+import "std/json" as json
+
+function run()
+    text = csv_field("Invoice CSV", ["number", "amount_cents"])
+    discount = number_field("Discount percent", 10, 0, 100, 1, "Enter a whole percentage from 0 to 100.")
+    if text == ""
+        try
+            text = json.parse(input())
+        catch (error)
+            if error["code"] == "end_of_input"
+                return null
+            end
+            throw error["code"], error["message"]
+        end
+    end
+    accepted = 0
+    rejected = 0
+    total = 0
+    for row in csv.parse(text, ["number", "amount_cents"])
+        try
+            invoice = rules.calculate(row["number"], int(row["amount_cents"]), discount = discount)
+            accepted = accepted + 1
+            total = total + invoice.amount_cents
+        catch (error)
+            rejected = rejected + 1
+        end
+    end
+    result("Accepted", accepted)
+    result("Rejected", rejected)
+    result("Net cents", total)
+end
+
+run()

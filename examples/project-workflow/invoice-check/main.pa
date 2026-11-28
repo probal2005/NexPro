@@ -1,0 +1,4 @@
+import "pkg/rules" as rules
+
+invoice = rules.calculate("INV-10", 1800, discount = 25)
+say invoice.amount_cents

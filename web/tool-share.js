@@ -22,7 +22,9 @@ export function validateBundle(bundle) {
       throw invalidLink();
     }
   }
-  const cases = project.cases.map(({ name, input, expected }) => {
+  const cases = project.cases.map(value => {
+    if (!object(value)) throw invalidLink();
+    const { name, input, expected } = value;
     if (typeof name !== 'string' || !name.trim() || typeof input !== 'string' || typeof expected !== 'string') {
       throw invalidLink();
     }

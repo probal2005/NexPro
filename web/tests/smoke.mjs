@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -92,8 +93,46 @@ try {
     page.getByRole('button', { name: 'Download reorder.csv' }).click(),
   ]);
   assert.match(await readFile(await download.path(), 'utf8'), /PAPER,4/);
+  const bundle = JSON.parse(execFileSync(
+    process.env.NEXPRO_PYTHON || 'python',
+    ['-c', "import os; from nexpro.cli import main; os.chdir('examples/project-workflow/invoice-tool'); main(['bundle'])"],
+    { encoding: 'utf8' },
+  ));
+  await page.goto(base);
+  await page.getByText('Inputs & files', { exact: true }).click();
+  await page.getByLabel('Open project bundle').setInputFiles({
+    name: 'invoice.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bundle)),
+  });
+  await page.getByText('Project loaded.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Run code' }).click();
+  await page.getByText('Run complete', { exact: true }).waitFor();
+  assert.match(await page.locator('#result').textContent(), /Net cents: 2700/);
+  await page.locator('#program-input').fill('PRIVATE-DATA');
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: 'Share code', exact: true }).click();
+  await page.locator('#share-url').waitFor();
+  const shared = await page.locator('#share-url').inputValue();
+  assert.doesNotMatch(Buffer.from(new URL(shared).hash.slice(6), 'base64url').toString(), /PRIVATE-DATA/);
+  await page.goto(shared);
+  await page.reload();
+  assert.equal(await page.locator('#program-input').inputValue(), bundle.project.cases[0].input);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: 'Run project tests' }).click();
+  await page.getByText('Tests complete', { exact: true }).waitFor();
+  assert.match(await page.locator('#result').textContent(), /2 passed, 0 failed/);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: 'Share tool', exact: true }).click();
+  await page.locator('#share-url').waitFor();
+  await page.goto(await page.locator('#share-url').inputValue());
+  await page.getByRole('button', { name: 'Start tool', exact: true }).click();
+  await page.getByLabel('Invoice CSV').setInputFiles({
+    name: 'invoices.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('number,amount_cents\nINV-8,2000\nINV-9,bad\n'),
+  });
+  await page.getByRole('button', { name: 'Calculate', exact: true }).click();
+  await page.locator('#tool-results dd').getByText('1800', { exact: true }).waitFor();
   assert.deepEqual(external, []);
-  console.log('Browser smoke passed: imported form, exact integers, mobile report, and CSV download.');
+  console.log('Browser smoke passed: imported form, exact integers, mobile report, CSV download, and project sharing.');
 } finally {
   await browser?.close();
   server.close();

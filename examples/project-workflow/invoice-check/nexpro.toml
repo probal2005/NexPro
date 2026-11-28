@@ -1,0 +1,10 @@
+[project]
+name = "invoice-check"
+entry = "main.pa"
+
+[dependencies]
+rules = "../invoice-rules"
+
+[cases.valid_invoice]
+stdout = """1350
+"""
