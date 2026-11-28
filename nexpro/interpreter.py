@@ -131,7 +131,12 @@ class Interpreter:
                 if node.path in STANDARD_MODULES:
                     module.functions.update(STANDARD_MODULES[node.path])
                 else:
-                    module.visit_block(self.module_bodies[node.path])
+                    try:
+                        module.visit_block(self.module_bodies[node.path])
+                    except NexProRuntimeError as error:
+                        if error.frames:
+                            error.add_frame(self.function_name, node.location)
+                        raise
                 self.modules[node.path] = module
             self.aliases[node.alias] = self.modules[node.path]
             return None

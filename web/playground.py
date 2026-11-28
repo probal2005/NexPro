@@ -13,6 +13,7 @@ from nexpro.errors import NexProError, diagnostic
 from nexpro.interpreter import Interpreter
 from nexpro.loader import load_program
 from nexpro.standard import _csv_parse
+from nexpro.testing import run_case
 
 
 class PlaygroundOutput(StringIO):
@@ -152,21 +153,6 @@ def run_playground(source, action, input_text="", modules_json="{}", trace_enabl
 
     try:
         project = loads(project_json)
-        if action == "tests":
-            cases = project.get("cases", [])
-            lines = []
-            failures = 0
-            for case in cases:
-                result = loads(run_playground(source, "run", case["input"], modules_json, project_json=project_json))
-                expected = case["expected"].replace("\r\n", "\n")
-                if result["ok"] and result["output"].replace("\r\n", "\n") == expected:
-                    lines.append(f"PASS {case['name']}")
-                else:
-                    failures += 1
-                    reason = result.get("error") or f"Expected: {expected!r}\nActual:   {result['output']!r}"
-                    lines.append(f"FAIL {case['name']}\n{reason}")
-            lines.append(f"{len(cases) - failures} passed, {failures} failed")
-            return dumps({"ok": not failures, "output": "\n".join(lines)[:65536]})
         modules = loads(modules_json)
         entry = project.get("entry", "playground.pa")
 
@@ -178,6 +164,24 @@ def run_playground(source, action, input_text="", modules_json="{}", trace_enabl
             return modules[name]
 
         tree = load_program(entry, read_source, packages=project.get("packages"))
+        if action == "tests":
+            cases = project.get("cases", [])
+            failures = 0
+            reports = []
+            for case in cases:
+                failure = run_case(tree, case, PlaygroundOutput)
+                if failure is None:
+                    reports.append(f"PASS {case['name']}")
+                else:
+                    failures += 1
+                    reports.append(f"FAIL {case['name']}\n{failure}")
+            summary = f"{len(cases) - failures} passed, {failures} failed"
+            details = "\n".join(reports)
+            budget = 65536 - len(summary) - len("\n[Report truncated.]\n")
+            if len(details) > budget:
+                details = details[:budget] + "\n[Report truncated.]"
+            output.write(f"{details}\n{summary}" if details else summary)
+            return response(not failures)
         if action == "check":
             return dumps({"ok": True, "output": "Syntax OK", "diagnostics": []})
         if action == "compile":

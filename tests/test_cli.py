@@ -131,7 +131,7 @@ def test_literals_default_output_and_version(tmp_path):
     assert result.stdout == 'quoted "text"\n1.5\n'
     result = run("nexpro", "version", cwd=tmp_path)
     assert result.stdout == f"NexPro {version('nexpro')}\n"
-    assert version("nexpro") == "5.1.0"
+    assert version("nexpro") == "5.2.0"
 
 
 def test_compile_cannot_overwrite_source(tmp_path):
@@ -680,3 +680,24 @@ def test_check_project_reports_independent_source_errors(tmp_path):
         ("main.pa", 1), ("test_export.pa", 1),
     ]
     assert all(item["hint"] for item in problems)
+
+
+def test_named_runtime_failure_preserves_output_and_cross_module_stack(tmp_path):
+    (tmp_path / "nexpro.toml").write_text(
+        '[project]\nentry = "main.pa"\n[cases.problem]\nstdout = "ready\\n42\\n"\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "main.pa").write_text(
+        'import "logic.pa" as logic\nsay "ready"\nsay logic.answer()\n', encoding="utf-8",
+    )
+    (tmp_path / "logic.pa").write_text(
+        'export answer\nfunction answer()\n    return 1 / 0\nend\n', encoding="utf-8",
+    )
+    result = run("nexpro", "test", cwd=tmp_path)
+    assert result.returncode == 1
+    assert "Expected: 'ready\\n42\\n'" in result.stderr
+    assert "Actual:   'ready\\n'" in result.stderr
+    assert "NexPro Runtime Error: division by zero" in result.stderr
+    assert "at answer" in result.stderr and "logic.pa:3" in result.stderr
+    assert "at <program>" in result.stderr and "main.pa:3" in result.stderr
+    assert "Recent statements" in result.stderr

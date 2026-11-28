@@ -3,8 +3,6 @@
 import argparse
 import json
 import sys
-from contextlib import redirect_stdout
-from io import StringIO
 from pathlib import Path
 
 from nexpro import __version__
@@ -14,6 +12,7 @@ from nexpro.interpreter import Interpreter
 from nexpro.loader import load_program as load_modules
 from nexpro.project import MANIFEST, PackageGraph, find_project, init_project
 from nexpro.standard import _configure_stdio
+from nexpro.testing import run_case
 
 
 def load_program(path, output=None, project_root=None, graph=None, collected=None):
@@ -110,28 +109,10 @@ def test_project():
     if project.cases:
         tree = load_program(project.entry, project_root=project.root, graph=graph)
         for case in project.cases:
-            source = StringIO(case["input"], newline=None)
-            output = StringIO()
-
-            def read_input(prompt=""):
-                print(prompt, end="")
-                line = source.readline()
-                if not line:
-                    raise EOFError("EOF when reading a line")
-                return line.removesuffix("\n")
-
-            try:
-                with redirect_stdout(output):
-                    Interpreter(read_input=read_input).visit(tree)
-            except NexProError as error:
+            failure = run_case(tree, case)
+            if failure is not None:
                 failures += 1
-                print(f"FAIL {case['name']}\n{error}", file=sys.stderr)
-                continue
-            actual = output.getvalue().replace("\r\n", "\n")
-            expected = case["expected"].replace("\r\n", "\n")
-            if actual != expected:
-                failures += 1
-                print(f"FAIL {case['name']}\nExpected: {expected!r}\nActual:   {actual!r}", file=sys.stderr)
+                print(f"FAIL {case['name']}\n{failure}", file=sys.stderr)
             else:
                 print(f"PASS {case['name']}")
 
