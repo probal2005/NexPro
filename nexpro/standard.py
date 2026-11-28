@@ -414,7 +414,10 @@ def _binary_value(symbol, left, right):
             raise TypeError(f"{symbol} is unavailable for decimal operands.")
         with localcontext(Context(prec=34, Emin=-999, Emax=999)) as context:
             context.traps[Inexact] = True
-            return _BINARY_OPERATORS[symbol](left, right)
+            try:
+                return _BINARY_OPERATORS[symbol](left, right)
+            except Inexact as error:
+                raise _CodedError("decimal_inexact", "Decimal operation exceeded exact precision.") from error
     return _BINARY_OPERATORS[symbol](left, right)
 
 
@@ -903,7 +906,42 @@ def _stats_count_by(items, key=None):
     return counts
 
 
+def _table_groups(rows, column):
+    if not isinstance(column, str) or not column:
+        raise TypeError("A table key column must be non-empty text.")
+    groups = {}
+    for index, row in enumerate(_as_list(rows)):
+        row = _as_dict(row)
+        if column not in row:
+            raise _CodedError("missing_table_key", f"Row {index} is missing key column '{column}'",
+                              {"row": index, "column": column})
+        groups.setdefault(row[column], []).append(index)
+    return groups
+
+
+def _table_duplicates(rows, column):
+    return [key for key, positions in _table_groups(rows, column).items() if len(positions) > 1]
+
+
+def _table_join(left, right, key, right_key=None):
+    right_groups = _table_groups(right, key if right_key is None else right_key)
+    _table_groups(left, key)
+    pairs = []
+    left_only = []
+    used = set()
+    for row in left:
+        positions = right_groups.get(row[key], [])
+        if not positions:
+            left_only.append(row)
+        for index in positions:
+            pairs.append([row, right[index]])
+            used.add(index)
+    return {"matches": pairs, "left_only": left_only,
+            "right_only": [row for index, row in enumerate(right) if index not in used]}
+
+
 STANDARD_MODULES = {
+    "std/table": {"join": _table_join, "duplicates": _table_duplicates},
     "std/decimal": {"parse": _decimal_parse, "round": _decimal_round, "format": _decimal_format},
     "std/date": {"parse": _date_parse, "add_days": _date_add_days, "days_between": _date_days_between},
     "std/record": {"from_dict": _record_from_dict, "to_dict": _record_to_dict, "update": _record_update},

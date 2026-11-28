@@ -1,24 +1,26 @@
 import "std/csv" as csv
 import "std/dict" as dict
-import "std/json" as json
 
 export report
 
 function index(label, text)
     validated = csv.validate(text, {"sku": "text", "quantity": "nonnegative_integer"})
-    stock = {}
+    seen = {}
+    unique = []
     duplicates = 0
     for row in validated["rows"]
         sku = row["sku"]
-        if dict.has(stock, sku)
+        if dict.has(seen, sku)
             if duplicates < 5
                 result(label + " duplicate", sku)
             end
             duplicates = duplicates + 1
         else
-            stock[sku] = row["quantity"]
+            seen[sku] = true
+            append(unique, row)
         end
     end
+    stock = {row["sku"]: row["quantity"] for row in unique}
     result(label + " valid SKUs", len(stock))
     result(label + " rejected rows", validated["rejected"] + duplicates)
     if len(validated["issues"]) > 0
@@ -29,7 +31,7 @@ function index(label, text)
                 if issue["column"] != null
                     reason = issue["column"] + ": " + reason
                 end
-                result(label + " line " + json.stringify(issue["line"]), reason)
+                result(f"{label} line {issue['line']}", reason)
                 shown = shown + 1
             end
         end
@@ -50,10 +52,10 @@ function report(expected_csv, counted_csv)
     changed = 0
     missing = 0
     unexpected = 0
-    for sku in baseline
+    for [sku, quantity] in dict.items(baseline)
         if not dict.has(actual, sku)
             missing = missing + 1
-        elif baseline[sku] == actual[sku]
+        elif quantity == actual[sku]
             matches = matches + 1
         else
             changed = changed + 1

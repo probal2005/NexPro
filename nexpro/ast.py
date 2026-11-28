@@ -56,6 +56,12 @@ class Assign(Statement):
 # Say Statement
 # ==========================================================
 
+class Destructure(Statement):
+    def __init__(self, names, value):
+        self.names = names
+        self.value = value
+
+
 class Say(Statement):
 
     def __init__(self, expression):

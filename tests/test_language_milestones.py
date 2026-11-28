@@ -450,3 +450,99 @@ end
     for module in ('export missing', 'export f, f\nfunction f() end'):
         result = json.loads(run_playground('import "lib.pa" as lib', "check", modules_json=json.dumps({"lib.pa":module})))
         assert not result["ok"]
+
+
+def test_reconciliation_collection_syntax():
+    check_runtimes("""
+import "std/list" as lists
+import "std/dict" as dict
+import "std/json" as json
+stock = {sku: qty for [sku, qty] in [["A", 2], ["A", 3], ["B", 0]] if qty > 0}
+for [sku, qty] in dict.items(stock)
+    say f"{{stock}} {sku}: {qty}, {true}, {null}"
+end
+[first, second] = [7, 8]
+try
+    [first, second] = [0]
+catch (error)
+    say error["code"]
+end
+say f"{first + second}, { {'k': 4}['k'] }"
+say json.stringify(lists.zip([1, 2], ["A"]))
+say json.stringify(lists.enumerate(["A", "B"]))
+say json.stringify(lists.flat_map([1, 2], |x| [x, -x]))
+""", '{stock} A: 3, true, null\ninvalid_binding\n15, 4\n[[1, "A"]]\n[[0, "A"], [1, "B"]]\n[1, -1, 2, -2]\n')
+
+
+def test_decimal_and_date_types_in_both_runtimes():
+    check_runtimes("""
+import "std/decimal" as money
+import "std/date" as dates
+record Payment(amount: decimal, due: date)
+payment = Payment(money.parse("0.10") + money.parse("0.20"), dates.parse("2024-02-28"))
+say payment.amount
+say dates.add_days(payment.due, 1)
+say dates.days_between(payment.due, dates.parse("2024-03-01"))
+say money.round(money.parse("1.225"), 2)
+say money.round(money.parse("1.225"), 2, "half_up")
+try
+    say money.parse("1") / 3
+catch (error)
+    say error["code"]
+end
+try
+    say money.parse("1") + 0.5
+catch (error)
+    say error["code"]
+end
+""", "0.30\n2024-02-29\n2\n1.22\n1.23\ndecimal_inexact\ninvalid_type\n")
+
+
+def test_nested_conversion_aliases_and_match_in_both_runtimes():
+    check_runtimes("""
+import "std/record" as records
+type Amounts = list[Amount]
+type Accepted = Amount | string
+record Amount(quantity: integer)
+record Ledger(items: dictionary[string, Amounts])
+function process(entry: Accepted) -> string
+    match entry
+        case is Amount as amount
+            return f"quantity: {amount.quantity}"
+        case value "cancel"
+            return "cancelled"
+        else
+            return "unknown"
+    end
+end
+ledger = records.from_dict("Ledger", {"items": {"A": [{"quantity": 4}]}})
+say process(ledger.items["A"][0])
+say process("cancel")
+say process("other")
+try
+    records.from_dict("Ledger", {"items": {"A": [{"quantity": false}]}})
+catch (error)
+    say error["details"]["path"]
+end
+try
+    process(7)
+catch (error)
+    say error["code"]
+end
+""", "quantity: 4\ncancelled\nunknown\nitems['A'][0].quantity\nfunction_parameter_type\n")
+    invalid = json.loads(run_playground("type A = list[B]\ntype B = A?\n", "check"))
+    assert not invalid["ok"] and "Circular type alias" in invalid["error"]
+
+
+def test_table_join_and_duplicate_keys_in_both_runtimes():
+    check_runtimes("""
+import "std/table" as table
+import "std/json" as json
+left = [{"sku": "A"}, {"sku": "Z"}]
+right = [{"code": "A", "n": 1}, {"code": "A", "n": 2}, {"code": "B", "n": 3}]
+joined = table.join(left, right, "sku", "code")
+say json.stringify(table.duplicates(right, "code"))
+say json.stringify([pair[1]["n"] for pair in joined["matches"]])
+say json.stringify([row["sku"] for row in joined["left_only"]])
+say json.stringify([row["code"] for row in joined["right_only"]])
+""", '["A"]\n[1, 2]\n["Z"]\n["B"]\n')

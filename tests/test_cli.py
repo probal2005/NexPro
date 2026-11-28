@@ -131,7 +131,7 @@ def test_literals_default_output_and_version(tmp_path):
     assert result.stdout == 'quoted "text"\n1.5\n'
     result = run("nexpro", "version", cwd=tmp_path)
     assert result.stdout == f"NexPro {version('nexpro')}\n"
-    assert version("nexpro") == "5.14.0"
+    assert version("nexpro") == "6.0.0"
 
 
 def test_compile_cannot_overwrite_source(tmp_path):
@@ -1048,3 +1048,26 @@ def test_list_comprehensions_filter_and_keep_scopes_separate(tmp_path):
             ["A", "C"], [[11, 12], [21, 22]], [], [2, 3], ["A", "B"],
         ]
         assert (error, outer) == ("division_by_zero", "outer")
+
+
+def test_supplier_reconciliation_in_both_execution_modes(tmp_path):
+    example = EXAMPLES / "supplier-reconciliation"
+    output = tmp_path / "supplier.py"
+    compiled = run("nexpro", "compile", example / "main.pa", "-o", output, cwd=tmp_path)
+    assert compiled.returncode == 0, compiled.stderr
+    payload = (example / "sample.json").read_text(encoding="utf-8")
+    for args in (("nexpro", "run", example / "main.pa"), (sys.executable, "-I", "-S", output)):
+        result = run(*args, cwd=tmp_path, input_text=payload)
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout) == {
+            "accepted": ["I1", "C1", "I2"],
+            "rejected": [
+                "Line 6: Expected a nonnegative integer.",
+                "E2: Expected finite decimal text.",
+                "D1: Duplicate supplier ID.",
+                "D1: Duplicate supplier ID.",
+            ],
+            "unmatched": ["Z"],
+            "overdue": ["I1: 4 days overdue, stock 12", "I2: 1 days overdue, stock 0"],
+            "exact_total": "2.75",
+        }

@@ -4,7 +4,7 @@ from inspect import getsource
 
 from nexpro import data_builtins, standard
 from nexpro.ast import (
-    Member, OptionalMember, OptionalIndex, Module, Slice, Assert, Assign, Binary, Boolean, Call, Function, If, Match, Null, Number, Record, Return, Say, String,
+    Member, OptionalMember, OptionalIndex, Module, Slice, Assert, Assign, Destructure, Binary, Boolean, Call, Function, If, Match, Null, Number, Record, Return, Say, String,
     Unary, Variable, While, Index, ListLiteral, ListComprehension, DictionaryComprehension, Interpolation, For, Break, Continue, Logical, Coalesce, Lambda, Dictionary, SetItem, Try, Throw,
 )
 from nexpro.errors import EXECUTION_ERRORS
@@ -320,6 +320,9 @@ def _statements(statements, lines, indent):
                 else f"_load_module({path!r}, {lines.modules[path]})"
             )
             lines.emit(f"{indent}_aliases[{statement.alias!r}] = {target}", statement)
+        elif isinstance(statement, Destructure):
+            value = _expression(statement.value, lines, indent)
+            lines.emit(f"{indent}_scope.update(_bindings({statement.names!r}, {value}))", statement)
         elif isinstance(statement, Assign):
             value = _expression(statement.value, lines, indent)
             lines.append(f"{indent}_scope[{statement.variable.name!r}] = {value}")
@@ -406,7 +409,7 @@ def _statements(statements, lines, indent):
             item = f"_item_{len(lines)}"
             lines.emit(f"{indent}for {item} in {iterable}:", statement)
             body_indent = indent + "    "
-            lines.append(f"{body_indent}_scope.update(_bindings({statement.name!r}, {item}))")
+            lines.emit(f"{body_indent}_scope.update(_bindings({statement.name!r}, {item}))", statement)
             _statements(statement.body, lines, body_indent)
         elif isinstance(statement, Break):
             lines.append(f"{indent}break")

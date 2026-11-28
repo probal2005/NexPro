@@ -15,6 +15,7 @@ from nexpro.ast import (
     Try,
     Throw,
     Assign,
+    Destructure,
     Variable,
     String,
     Number,
@@ -158,6 +159,10 @@ class Interpreter:
 
         elif isinstance(node, Lambda):
             return self.lambda_value(node)
+
+        elif isinstance(node, Destructure):
+            self.runtime.variables.update(_bindings(node.names, self.visit(node.value)))
+            return None
 
         elif isinstance(node, Assign):
             return self.visit_assign(node)

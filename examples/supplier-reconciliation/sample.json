@@ -1,0 +1,1 @@
+{"catalog":"sku,available\nA,12\nB,0\n","supplier":"id,sku,quantity,unit_price,kind,due\nI1,A,3,0.10,invoice,2024-02-28\nC1,A,1,0.05,credit,2024-03-05\nI2,B,2,1.25,invoice,2024-03-02\nU1,Z,2,0.90,invoice,2024-02-29\nE1,A,-1,0.90,invoice,2024-03-01\nE2,A,1,NaN,invoice,2024-03-01\nD1,A,1,0.10,invoice,2024-03-01\nD1,B,1,0.20,invoice,2024-03-01\n","as_of":"2024-03-03"}

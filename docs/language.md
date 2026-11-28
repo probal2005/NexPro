@@ -616,3 +616,82 @@ For a browser tool that displays its own CSV report, use
 `csv_field(label, null, "", false)` to pass the uploaded text through to
 `csv.validate`. Ordinary CSV fields keep their automatic validation by
 default. See the [Inventory Reconciliation project](../projects/inventory-reconciliation/).
+
+
+## NexPro 6.0 data transformations
+
+### Dictionary comprehensions and destructuring
+
+`{row["sku"]: row["quantity"] for row in rows if row["quantity"] > 0}`
+builds a dictionary in input order. When two keys compare equal, the last
+value wins and the key keeps its first insertion position. Both list and
+dictionary comprehensions support a destructured loop binding:
+
+```nexpro
+import "std/dict" as dict
+stock = {"A": 3, "B": 0}
+[sku, quantity] = ["C", 7]
+low = {key: count for [key, count] in dict.items(stock) if count < 2}
+say f"{sku}: {quantity}"
+say low
+```
+
+A binding such as `[sku, quantity]` expects a list of exactly two values.
+An arity or shape mismatch raises `invalid_binding` before assigning any
+names. Use `list.zip(left, right)` for pairs up to the shorter list,
+`list.enumerate(items)` for zero-based index and value pairs, and
+`list.flat_map(items, function)` to concatenate the lists returned by a callback.
+
+Interpolated strings use `f"SKU {sku}"`. Each field is a NexPro expression
+evaluated once in order. Double braces write literal braces. The string
+uses NexPro's text spellings for booleans and `null`.
+
+### Decimals and dates
+
+`std/decimal.parse(text)` reads up to 34 decimal digits from signed text.
+Decimal arithmetic supports addition, subtraction, multiplication, division,
+and comparison with integers or decimals. If an arithmetic result needs
+more precision than the 34-digit context, it raises `decimal_inexact`.
+`std/decimal.round(value, places, mode)` rounds explicitly with `half_even`
+(the default) or `half_up`. `std/decimal.format(value)` returns plain decimal
+text, which can be written as a JSON string to preserve its exact value.
+
+`std/date.parse(text)` requires a valid calendar date in `YYYY-MM-DD` form.
+`add_days(date, amount)` shifts by a signed integer number of days, and
+`days_between(start, end)` returns the signed difference. Use `decimal`
+and `date` as annotations on fields, parameters, or return values.
+
+### Record conversion, unions, aliases, and matching
+
+`records.from_dict` recursively converts named record values inside typed
+lists and dictionary values. It creates new collections and reports failures
+at paths such as `invoice.items[2].quantity`. For a union containing
+multiple record types, create the intended record explicitly before
+passing it through the union boundary.
+
+```nexpro
+type Document = Invoice | CreditNote
+type Batch = list[Document]
+```
+
+A union accepts a value that satisfies any alternative. Parentheses group
+a nullable union, as in `(Invoice | CreditNote)?`. Aliases are local to their
+source file, can refer to later declarations in that file, and cannot be
+cyclic.
+
+Use `match document` with `case is Invoice as invoice` for type matching
+or `case value "cancel"` for value matching. Branches run in source order,
+and only the first match runs. `else` is optional. A type case can bind
+the original value in the surrounding function or program scope.
+
+### Table joins
+
+Import `"std/table"` with an alias. `join(left, right, key, right_key)`
+returns `matches`, `left_only`, and `right_only`. Matched entries are pairs
+in left-row order, and multiple right matches follow right-row order. Omit
+`right_key` to use the same key column on both sides. `duplicates(rows, key)`
+returns repeated keys in first-seen order. A missing key raises
+`missing_table_key` with the row index and column name.
+
+See the [supplier reconciliation program](../examples/supplier-reconciliation/)
+for a complete workflow.

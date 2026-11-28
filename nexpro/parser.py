@@ -63,6 +63,7 @@ from nexpro.ast import (
     Program,
     Expression,
     Assign,
+    Destructure,
     Variable,
     String,
     Number,
@@ -367,8 +368,11 @@ class Parser:
             parts.append("".join(literal))
             literal.clear()
             start = index + 1
-            lexer = Lexer(text[start:], self.filename)
-            lexer.line = token.line + text[:start].count("\n")
+            lexer = Lexer(text, self.filename)
+            lexer.position = start
+            lexer.current = text[start] if start < len(text) else None
+            lexer.line = token.line
+            lexer.column = token.column + start + 2
             depth = 0
             expression_tokens = []
             while lexer.current is not None:
@@ -385,7 +389,7 @@ class Parser:
             parts.append(parser.expression())
             if not parser.is_end():
                 parser.expect(EOF, "Expected the end of the interpolation expression")
-            index = start + lexer.position + 1
+            index = lexer.position + 1
         parts.append("".join(literal))
         return Interpolation(parts)
 
@@ -439,17 +443,17 @@ class Parser:
         after = self.tokens[position + 1]
         return after.type == IDENTIFIER and after.value == "in"
 
+    def binding_names(self):
+        names = [self.expect(IDENTIFIER, "Expected a binding name").value]
+        while self.match(COMMA):
+            names.append(self.expect(IDENTIFIER, "Expected a binding name").value)
+        close = self.expect(RBRACKET, "Expected ']' after binding names")
+        if len(names) != len(set(names)):
+            raise ParserError("Duplicate binding name", close.line, close.column, self.filename)
+        return tuple(names)
+
     def loop_source(self):
-        if self.match(LBRACKET):
-            names = [self.expect(IDENTIFIER, "Expected a binding name").value]
-            while self.match(COMMA):
-                names.append(self.expect(IDENTIFIER, "Expected a binding name").value)
-            close = self.expect(RBRACKET, "Expected ']' after binding names")
-            if len(names) != len(set(names)):
-                raise ParserError("Duplicate binding name", close.line, close.column, self.filename)
-            name = tuple(names)
-        else:
-            name = self.expect(IDENTIFIER, "Expected loop variable").value
+        name = self.binding_names() if self.match(LBRACKET) else self.expect(IDENTIFIER, "Expected loop variable").value
         if not self.check(IDENTIFIER) or self.current.value != "in":
             raise ParserError(
                 "Expected 'in' after loop variable",
@@ -660,8 +664,7 @@ class Parser:
         return (self.check(IDENTIFIER) and self.current.value == "case"
                 and following.type == IDENTIFIER and following.value in ("is", "value"))
 
-    def match_statement(self, in_function, in_loop):
-        subject = self.expression()
+    def match_statement(self, subject, in_function, in_loop):
         cases = []
         while self.is_match_case():
             self.advance()
@@ -751,15 +754,31 @@ class Parser:
             self.expect(END, "Expected 'end' after while block")
             return While(condition, body)
 
+        if self.match(LBRACKET):
+            names = self.binding_names()
+            self.expect(ASSIGN, "Expected '=' after binding names")
+            return Destructure(names, self.expression())
+
         if self.check(SAY):
             return self.say_statement()
 
         if self.check(IDENTIFIER):
             token = self.current
             following = self.peek()
-            if token.value == "match" and following.type not in (EOF, ASSIGN, LPAREN, LBRACKET, DOT, QUESTION):
+            if token.value == "match" and following.type not in (EOF, ASSIGN, DOT, QUESTION):
+                position = self.position
                 self.advance()
-                return self.match_statement(in_function, in_loop)
+                if following.type in (LPAREN, LBRACKET):
+                    try:
+                        subject = self.expression()
+                    except ParserError:
+                        subject = None
+                    if subject is not None and self.is_match_case():
+                        return self.match_statement(subject, in_function, in_loop)
+                    self.position = position
+                    self.current = token
+                else:
+                    return self.match_statement(self.expression(), in_function, in_loop)
             if token.value == "assert" and following is not None and following.type not in (
                 ASSIGN, LPAREN, LBRACKET, DOT,
             ):

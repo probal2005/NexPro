@@ -10,3 +10,5 @@ Compare expected stock with a physical count and see matching, changed, missing,
   "counted": "sku,quantity\nA,2\nB,7\nD,4\nE,-1\nA,8\n"
 }
 ```
+
+Run the current source with NexPro 6.0 or later.

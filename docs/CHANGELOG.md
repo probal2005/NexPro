@@ -4,6 +4,13 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v6.0.0
+
+- Added dictionary comprehensions, list destructuring, string interpolation, and collection helpers.
+- Added exact decimal operations, explicit rounding, and ISO calendar dates.
+- Added collection-aware record conversion, unions, matching, and type aliases.
+- Added table joins, duplicate detection, and a supplier reconciliation example tested in both execution modes.
+
 ## v5.14.0
 
 - Added list comprehensions with optional filters and scoped iteration variables.
