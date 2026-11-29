@@ -1,9 +1,3 @@
-<p align="center">
-  <img src="web/nexpro-icon.png" alt="NexPro language logo" width="112" height="112">
-</p>
-
-<h1 align="center">NexPro</h1>
-
 # Changelog
 
 All notable changes to NexPro will be documented here.
