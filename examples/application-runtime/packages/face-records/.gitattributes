@@ -1,0 +1,3 @@
+# NexPro package locks hash these files byte for byte.
+*.pa text eol=lf
+nexpro.toml text eol=lf
