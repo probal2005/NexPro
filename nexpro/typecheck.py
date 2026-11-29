@@ -168,6 +168,14 @@ def bind(actual, expected, bindings):
 
 
 _STANDARD_RETURNS = {
+    "std/net": {"parse_url": "dictionary", "encode_url": "string", "request": "dictionary",
+                "connect": "socket", "listen": "socket", "accept": "socket", "port": "integer"},
+    "std/task": {"pool": "worker_pool", "start": "task", "cancel": "boolean",
+                 "cancelled": "boolean", "channel": "channel"},
+    "std/sync": {"lock": "lock"},
+    "std/ndbc": {"connect": "database", "pool": "database_pool", "acquire": "database_lease",
+                 "query": "database_cursor", "columns": ("list", ("string",))},
+    "std/vision": {"detect_faces": ("list", (("dictionary", ("string", "integer")),))},
     "std/system": {"args": ("list", ("string",))},
     "std/time": {"local_time": "time", "local_datetime": "datetime", "zone": "datetime",
                  "duration": "duration", "add_duration": "datetime", "format": "string"},

@@ -1,13 +1,15 @@
 # NexPro host runtime
 
+See the [application runtime reference](application-runtime.md) for buffered files, tasks, sockets, NDBC, and vision.
+
 Use these modules from trusted NexPro programs running locally. The CLI and
 generated Python accept the same two grants:
 
 - `--io-root DIRECTORY` enables file and SQLite operations inside an existing
   directory. Programs use paths relative to that directory. Resolved paths
   must stay within it.
-- `--allow-network` enables MySQL and MongoDB connections and opens the HTTP
-  listener on IPv4 loopback.
+- `--allow-network` enables database connections and networking. HTTP and TCP
+  listeners bind IPv4 loopback.
 
 Application-level grants describe what the NexPro standard modules can do.
 Use operating-system isolation for running code from outside your trust

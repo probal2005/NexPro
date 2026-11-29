@@ -68,7 +68,9 @@ _TYPE_NAMES = {
     str: "string", list: "list", dict: "dictionary", tuple: "tuple", set: "set", Decimal: "decimal", date: "date",
     datetime: "datetime", time: "time", timedelta: "duration",
 }
-RECORD_FIELD_TYPES = frozenset((*_TYPE_NAMES.values(), "queue", "linked_list", "record", "iterator", "heap", "deque", "exception", "object", "class", "interface", "numeric_array", "dataframe", "model", "array", "text_builder"))
+RECORD_FIELD_TYPES = frozenset((*_TYPE_NAMES.values(), "queue", "linked_list", "record", "iterator", "heap", "deque", "exception", "object", "class", "interface", "numeric_array", "dataframe", "model", "array", "text_builder",
+                               "file", "binary_file", "worker_pool", "task", "channel", "lock", "socket",
+                               "database", "database_pool", "database_lease", "database_cursor"))
 
 
 def _type_of(value):

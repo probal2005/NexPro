@@ -556,3 +556,35 @@ ANALYTICS_MODULES = {
     "std/tensorflow": {"fit": _tensorflow_fit, **_MODEL_API},
     "std/torch": {"fit": _torch_fit, **_MODEL_API},
 }
+
+
+def _face_detect(filename, minimum_size=24):
+    """Return face rectangles in pixel coordinates from a local image."""
+    cv2 = _backend("cv2", "vision")
+    if type(minimum_size) is not int or not 12 <= minimum_size <= 4096:
+        raise ValueError("Minimum face size must be between 12 and 4096 pixels.")
+    path = _host_path(filename)
+    images = _backend("PIL.Image", "vision")
+    numpy = _backend("numpy", "vision")
+    try:
+        if path.stat().st_size > 16_777_216:
+            raise _CodedError("image_too_large", "Images are limited to sixteen MiB.")
+        # Pillow validates dimensions before handing the decoded image to OpenCV.
+        with images.open(path) as image:
+            if image.width * image.height > 16_000_000:
+                raise _CodedError("image_too_large", "Images are limited to sixteen million pixels.")
+            gray = numpy.asarray(image.convert("L"))
+        detector = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        if detector.empty():
+            raise _CodedError("adapter_unavailable", "The OpenCV face cascade is unavailable.")
+        rectangles = detector.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5,
+                                                minSize=(minimum_size, minimum_size))
+    except images.DecompressionBombError as error:
+        raise _CodedError("image_too_large", "The image exceeds the decoder limits.") from error
+    except (OSError, cv2.error) as error:
+        raise _CodedError("image_error", "Could not decode or analyze the image.") from error
+    return [{"x": int(x), "y": int(y), "width": int(width), "height": int(height)}
+            for x, y, width, height in sorted(map(tuple, rectangles), key=lambda row: (row[1], row[0]))]
+
+
+ANALYTICS_MODULES["std/vision"] = {"detect_faces": _face_detect}

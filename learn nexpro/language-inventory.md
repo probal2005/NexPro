@@ -1,4 +1,4 @@
-# NexPro 8.8 language inventory
+# NexPro 10.2 language inventory
 
 Use this alongside the [formal grammar](../docs/grammar.md) and the [language reference](../docs/language.md).
 
@@ -28,6 +28,8 @@ These 27 functions are available without importing a module.
 ## Language foundations
 
 NexPro 8.8 adds constants, static methods, typed fixed arrays, Unicode text builders, regular expressions, lazy streams, optional helpers, chained errors, CLI arguments, and date-time operations. See the [foundations API reference](../docs/foundations.md) for details and examples.
+
+NexPro 10.2 adds buffered files, tasks, locks, HTTP clients, TCP sockets, NDBC and face detection. See the [application runtime reference](../docs/application-runtime.md) for the complete module APIs.
 
 ## Standard modules
 

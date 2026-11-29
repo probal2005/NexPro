@@ -1,5 +1,12 @@
 # Upgrade NexPro
 
+## Upgrade to NexPro 10.2
+
+Recompile programs that use the [new application modules](application-runtime.md).
+Local file and network modules use existing host grants. Install the optional
+vision extra for face detection. Existing driver-specific database modules
+remain available alongside NDBC.
+
 ## Upgrade to NexPro 8.8
 
 Regenerate standalone Python programs that use the new syntax or standard

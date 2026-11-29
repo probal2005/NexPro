@@ -1,0 +1,30 @@
+import "std/system" as system
+import "std/stream_file" as streams
+import "std/text" as text
+
+function replace_text(source: string, destination: string, search: string, replacement: string) -> integer
+    reader = streams.open(source)
+    builder = text.builder()
+    try
+        block = streams.read(reader)
+        while block != ""
+            text.append(builder, block)
+            block = streams.read(reader)
+        end
+    finally
+        streams.close(reader)
+    end
+    result = text.replace(text.build(builder), search, replacement)
+    writer = streams.open(destination, "x")
+    try
+        return streams.write(writer, result)
+    finally
+        streams.close(writer)
+    end
+end
+
+arguments = system.args()
+if len(arguments) != 4
+    throw "usage", "Pass source, new destination, search text, and replacement."
+end
+say replace_text(arguments[0], arguments[1], arguments[2], arguments[3])

@@ -56,3 +56,14 @@ jobs:
       - run: python -m pip install pytest '.[science,ml,boost]'
       - run: python -c 'import numpy, pandas, matplotlib, seaborn, statsmodels.api, sklearn, xgboost, lightgbm'
       - run: python -m pytest -q tests/test_phase_three.py -k 'not cpu_dense_regression'
+
+  vision-adapter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest '.[vision]'
+      - run: python -m pytest -q tests/test_application_runtime.py -k face_adapter

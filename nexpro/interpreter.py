@@ -68,11 +68,37 @@ class _ContinueLoop(Exception):
     pass
 
 
+class _CallState:
+    def __init__(self, default):
+        self.default = default
+
+    def __set_name__(self, owner, name):
+        self.name = name
+
+    def __get__(self, instance, owner):
+        if instance is None:
+            return self
+        return instance.call_state[self.name].get()
+
+    def __set__(self, instance, value):
+        instance.call_state[self.name].set(value)
+
+
 class Interpreter:
+    runtime = _CallState(None)
+    function_depth = _CallState(0)
+    function_name = _CallState("<program>")
+    active_error = _CallState(None)
+
 
     def __init__(self, read_input=input, trace=None, observer=None):
+        from contextvars import ContextVar
+
         self.globals = Runtime()
-        self.runtime = self.globals
+        self.call_state = {
+            key: ContextVar(key, default=self.globals if key == "runtime" else descriptor.default)
+            for key, descriptor in Interpreter.__dict__.items() if isinstance(descriptor, _CallState)
+        }
         self.trace = trace
         self.observer = observer
         self.function_depth = 0

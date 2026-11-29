@@ -1,0 +1,11 @@
+import "std/system" as system
+import "pkg/face-records" as detector
+import "std/record" as records
+import "std/json" as json
+
+arguments = system.args()
+if len(arguments) != 1
+    throw "usage", "Pass one local image path relative to the I/O root."
+end
+let faces: list[detector.Face] = detector.scan(arguments[0])
+say json.stringify([records.to_dict(face) for face in faces])

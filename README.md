@@ -14,7 +14,7 @@ declarations, or use the same program from a terminal or as standalone Python.
 
 ## Learn NexPro
 
-Follow the [74-lesson Learn NexPro 8.8 course](learn%20nexpro/README.md) from
+Follow the [79-lesson Learn NexPro 10.2 course](learn%20nexpro/README.md) from
 your first `.pa` program to a local API and demand forecast. Use the
 [language inventory](learn%20nexpro/language-inventory.md) as a reference
 and the [advanced project lab](learn%20nexpro/advanced-project-lab.md) for practice.
@@ -61,9 +61,13 @@ Build dataframes, train a model, and write a PNG from a NexPro program.
 [Run Demand Forecast](examples/demand-forecast/README.md) ·
 [Install optional adapters](docs/python-interop.md)
 
+## Local application runtime
+
+Use NexPro to edit files, run worker tasks, exchange TCP messages and query a database. The optional vision adapter supplies typed face rectangles through a locked NexPro package. [Run the application examples](examples/application-runtime/README.md) · [Read the runtime reference](docs/application-runtime.md)
+
 ## Supplier reconciliation
 
-Run the supplier reconciliation example with NexPro 6.8 to match supplier CSV rows against a stock
+Run the supplier reconciliation example with NexPro 8.7 or later to match supplier CSV rows against a stock
 catalog, explain rejected rows, and calculate an exact invoice and credit
 total. [Run the sample](examples/supplier-reconciliation/).
 
@@ -80,11 +84,11 @@ or attach imported sibling `.pa` files. Select **Stop** to interrupt a running p
 ### Install the CLI
 
 Use Python 3.11 or later. Download the wheel from the
-[8.8.0 release](https://github.com/probal2005/NexPro/releases/tag/v8.8.0),
+[10.2.0 release](https://github.com/probal2005/NexPro/releases/tag/v10.2.0),
 then run these commands from your download directory.
 
 ```sh
-python -m pip install ./nexpro-8.8.0-py3-none-any.whl
+python -m pip install ./nexpro-10.2.0-py3-none-any.whl
 nexpro version
 ```
 

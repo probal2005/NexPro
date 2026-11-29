@@ -1,0 +1,31 @@
+import "std/ndbc" as db
+
+function report(lease)
+    db.execute(lease, "CREATE TABLE orders (id INTEGER PRIMARY KEY, title VARCHAR(100))")
+    db.begin(lease)
+    db.execute(lease, "INSERT INTO orders (id, title) VALUES (?, ?)", [1, "Notebook"])
+    db.commit(lease)
+    db.begin(lease)
+    db.execute(lease, "INSERT INTO orders (id, title) VALUES (?, ?)", [2, "Draft"])
+    db.rollback(lease)
+    rows = db.query(lease, "SELECT title FROM orders WHERE id = ?", [1])
+    try
+        say db.columns(rows)[0]
+        say db.next(rows)["title"]
+        say db.next(rows)
+    finally
+        db.close_cursor(rows)
+    end
+end
+
+pool = db.pool("sqlite", ":memory:", 1)
+try
+    lease = db.acquire(pool)
+    try
+        report(lease)
+    finally
+        db.release(lease)
+    end
+finally
+    db.close_pool(pool)
+end

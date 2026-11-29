@@ -1,0 +1,9 @@
+import "std/vision" as vision
+import "std/record" as records
+
+export Face, scan
+record Face(x: integer, y: integer, width: integer, height: integer)
+
+function scan(filename: string) -> list[Face]
+    return [records.from_dict("Face", row) for row in vision.detect_faces(filename)]
+end

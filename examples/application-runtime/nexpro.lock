@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "imports": {
+    "": {
+      "face-records": "@pkg/1/main.pa"
+    },
+    "@pkg/1": {}
+  },
+  "packages": {
+    "@pkg/1": {
+      "path": "packages/face-records",
+      "sha256": "11cd1fe6afbd4e6e5e6645537df4f08f3bf96f4e093b0e228e57c15d219913af",
+      "version": "1.0.0"
+    }
+  }
+}

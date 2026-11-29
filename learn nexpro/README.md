@@ -1,6 +1,6 @@
 # Learn NexPro
 
-Learn NexPro 8.8 in 74 numbered lessons, from your first program to a
+Learn NexPro 10.2 in 79 numbered lessons, from your first program to a
 SQLite-backed API and a local demand forecast. Start at lesson 01 or jump to the language, data, and API
 topics that fit your project.
 
@@ -128,6 +128,14 @@ Use the [advanced project lab](advanced-project-lab.md) to practice with ten liv
 ## Language foundations in NexPro 8.8
 
 74. [Language foundations](74-foundations.md)
+
+## Local applications in NexPro 10.2
+
+75. [Buffered text and binary files](75-buffered-io.md)
+76. [Tasks, channels, and locks](76-tasks-and-locks.md)
+77. [URLs, HTTP, and TCP](77-networking.md)
+78. [Database cursors and pools](78-ndbc.md)
+79. [Optional adapters and typed packages](79-vision-package.md)
 
 ## References
 

@@ -1,0 +1,7 @@
+[project]
+name = "application-runtime"
+version = "1.0.0"
+entry = "faces.pa"
+
+[dependencies]
+face-records = {path = "packages/face-records", version = "1.0.0"}

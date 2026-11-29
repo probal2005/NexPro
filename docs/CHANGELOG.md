@@ -4,6 +4,14 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v10.2.0
+
+- Added buffered text and binary streams with managed handles.
+- Added bounded worker pools, cooperative cancellation, channels, and scoped mutexes.
+- Added HTTP requests, URL utilities, and framed TCP connections.
+- Added NDBC for SQLite and MySQL with cursors, transactions, and bounded connection pools.
+- Added an optional local vision adapter, typed example package, and five Learn NexPro lessons.
+
 ## v8.8.0
 
 - Added CLI program arguments, constant bindings, public static methods, and superclass method references.

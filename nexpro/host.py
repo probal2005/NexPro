@@ -578,3 +578,675 @@ HOST_MODULES = {
     "std/http": {"app": _WebApp, "route": _http_route, "dispatch": _http_dispatch, "json": _http_json,
                  "html": _http_html, "response_data": _http_response_data, "serve": _http_serve},
 }
+
+
+# File streams
+
+class _BinaryFile(_TextFile):
+    _nexpro_type = "binary_file"
+
+
+@_io_error
+def _open_stream(name, mode="r", encoding="utf-8", buffer_size=-1):
+    if mode not in ("r", "w", "x", "a", "rb", "wb", "xb", "ab"):
+        raise ValueError("Expected r, w, x, or a, optionally followed by b.")
+    if type(buffer_size) is not int or buffer_size == 0 or buffer_size < -1:
+        raise ValueError("Use the default buffer or a positive buffer size.")
+    try:
+        if mode.endswith("b"):
+            return _BinaryFile(_host_path(name).open(mode, buffering=buffer_size))
+        return _TextFile(_host_path(name).open(mode, encoding=encoding, buffering=buffer_size,
+                                             newline=None if mode == "r" else ""))
+    except LookupError as error:
+        raise _CodedError("invalid_encoding", f"Unknown file encoding '{encoding}'.") from error
+
+
+@_io_error
+def _stream_read(handle, size=65536):
+    stream = _file_stream(handle)
+    if type(size) is not int or not 0 <= size <= 1_048_576:
+        raise ValueError("Read size must be between zero and 1048576.")
+    value = stream.read(size)
+    return list(value) if isinstance(value, bytes) else value
+
+
+def _bytes_from_list(value):
+    if not isinstance(value, list) or any(type(item) is not int or not 0 <= item <= 255 for item in value):
+        raise TypeError("Expected byte values from zero to 255.")
+    return bytes(value)
+
+
+@_io_error
+def _stream_write(handle, value):
+    data = _bytes_from_list(value) if isinstance(handle, _BinaryFile) else value
+    if not isinstance(data, (str, bytes)) or (isinstance(data, bytes) and not isinstance(handle, _BinaryFile)):
+        raise TypeError("Expected text for a text stream or a byte list for a binary stream.")
+    return _file_stream(handle).write(data)
+
+
+@_io_error
+def _stream_flush(handle):
+    _file_stream(handle).flush()
+
+
+# Local tasks and synchronization
+
+_TASK_CANCEL = ContextVar("nexpro_task_cancel", default=None)
+
+
+def _require_local_tasks():
+    import sys
+
+    if sys.platform == "emscripten":
+        raise _CodedError("permission_denied", "Background workers are unavailable in the Playground.")
+
+
+def _wait_seconds(seconds, maximum=120):
+    if type(seconds) not in (int, float) or not 0 <= seconds <= maximum:
+        raise ValueError(f"Timeout must be a number between zero and {maximum} seconds.")
+    return seconds
+
+
+def _callback(function):
+    if not isinstance(function, _FunctionValue):
+        raise TypeError("Expected a NexPro function.")
+    return function
+
+
+def _task_run(function, arguments=None):
+    return _callback(function)(*_task_arguments(arguments))
+
+
+def _task_arguments(arguments):
+    if arguments is None:
+        return []
+    if not isinstance(arguments, list):
+        raise TypeError("Task arguments must be a list.")
+    return list(arguments)
+
+
+class _WorkerPool:
+    _nexpro_type = "worker_pool"
+
+    def __init__(self, workers=2, capacity=32):
+        _require_local_tasks()
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import BoundedSemaphore, RLock
+
+        if type(workers) is not int or type(capacity) is not int or not 1 <= workers <= 16 or not workers <= capacity <= 256:
+            raise ValueError("Use 1–16 workers and a capacity between the worker count and 256.")
+        self.executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="nexpro")
+        self.slots = BoundedSemaphore(capacity)
+        self.guard = RLock()
+        self.pending = set()
+        self.closed = False
+
+
+class _Task:
+    _nexpro_type = "task"
+
+    def __init__(self, future, cancelled):
+        self.future = future
+        self.cancelled = cancelled
+
+
+def _task_start(pool, function, arguments=None):
+    from contextvars import copy_context
+    from threading import Event
+
+    if not isinstance(pool, _WorkerPool):
+        raise TypeError("Expected a worker pool.")
+    function = _callback(function)
+    arguments = _task_arguments(arguments)
+    cancelled = Event()
+    context = copy_context()
+
+    def invoke():
+        token = _TASK_CANCEL.set(cancelled)
+        try:
+            return function(*arguments)
+        finally:
+            _TASK_CANCEL.reset(token)
+
+    def complete(_):
+        with pool.guard:
+            pool.pending.discard(cancelled)
+            pool.slots.release()
+
+    with pool.guard:
+        if pool.closed:
+            raise _CodedError("pool_closed", "The worker pool is closed.")
+        if not pool.slots.acquire(blocking=False):
+            raise _CodedError("pool_full", "The worker pool is at capacity.")
+        try:
+            future = pool.executor.submit(context.run, invoke)
+        except RuntimeError as error:
+            pool.slots.release()
+            raise _CodedError("task_unavailable", str(error)) from error
+        pool.pending.add(cancelled)
+        future.add_done_callback(complete)
+    return _Task(future, cancelled)
+
+
+def _task_result(task, timeout=10):
+    from concurrent.futures import CancelledError, TimeoutError
+
+    if not isinstance(task, _Task):
+        raise TypeError("Expected a task handle.")
+    try:
+        return task.future.result(timeout=_wait_seconds(timeout))
+    except TimeoutError as error:
+        raise _CodedError("task_timeout", "The task did not finish before the deadline.") from error
+    except CancelledError as error:
+        raise _CodedError("task_cancelled", "The task was cancelled before it started.") from error
+
+
+def _task_cancel(task):
+    if not isinstance(task, _Task):
+        raise TypeError("Expected a task handle.")
+    task.cancelled.set()
+    return task.future.cancel()
+
+
+def _task_cancelled():
+    token = _TASK_CANCEL.get()
+    return token is not None and token.is_set()
+
+
+def _task_close(pool):
+    if not isinstance(pool, _WorkerPool):
+        raise TypeError("Expected a worker pool.")
+    if _TASK_CANCEL.get() is not None:
+        raise _CodedError("worker_shutdown", "Close worker pools from the main task.")
+    with pool.guard:
+        pool.closed = True
+        for cancelled in pool.pending:
+            cancelled.set()
+    pool.executor.shutdown(wait=True, cancel_futures=True)
+
+
+class _TaskChannel:
+    _nexpro_type = "channel"
+
+    def __init__(self, capacity=16):
+        _require_local_tasks()
+        from queue import Queue
+
+        if type(capacity) is not int or not 1 <= capacity <= 1024:
+            raise ValueError("Channel capacity must be between 1 and 1024.")
+        self.queue = Queue(capacity)
+
+
+def _channel_send(channel, value, timeout=5):
+    import json
+    from queue import Full
+
+    if not isinstance(channel, _TaskChannel):
+        raise TypeError("Expected a channel.")
+    try:
+        message = json.dumps(value, allow_nan=False, ensure_ascii=False)
+        channel.queue.put(message, timeout=_wait_seconds(timeout))
+    except Full as error:
+        raise _CodedError("channel_timeout", "The channel is full.") from error
+
+
+def _channel_receive(channel, timeout=5):
+    import json
+    from queue import Empty
+
+    if not isinstance(channel, _TaskChannel):
+        raise TypeError("Expected a channel.")
+    try:
+        return json.loads(channel.queue.get(timeout=_wait_seconds(timeout)))
+    except Empty as error:
+        raise _CodedError("channel_timeout", "The channel is empty.") from error
+
+
+class _NexLock:
+    _nexpro_type = "lock"
+
+    def __init__(self, reentrant=False):
+        _require_local_tasks()
+        from threading import Lock, RLock
+
+        if type(reentrant) is not bool:
+            raise TypeError("A lock's reentrant option must be a boolean.")
+        self.lock = RLock() if reentrant else Lock()
+
+
+def _with_lock(lock, function, arguments=None, timeout=5):
+    if not isinstance(lock, _NexLock):
+        raise TypeError("Expected a lock.")
+    function = _callback(function)
+    arguments = _task_arguments(arguments)
+    if not lock.lock.acquire(timeout=_wait_seconds(timeout)):
+        raise _CodedError("lock_timeout", "Could not acquire the lock before the deadline.")
+    try:
+        return function(*arguments)
+    finally:
+        lock.lock.release()
+
+
+HOST_MODULES["std/stream_file"] = {
+    "open": _open_stream, "read": _stream_read, "write": _stream_write,
+    "flush": _stream_flush, "close": _file_close,
+}
+HOST_MODULES["std/task"] = {
+    "pool": _WorkerPool, "run": _task_run, "start": _task_start,
+    "result": _task_result, "cancel": _task_cancel, "cancelled": _task_cancelled,
+    "close": _task_close, "channel": _TaskChannel, "send": _channel_send, "receive": _channel_receive,
+}
+HOST_MODULES["std/sync"] = {"lock": _NexLock, "with_lock": _with_lock}
+
+
+# Networking
+
+def _net_errors(operation):
+    @wraps(operation)
+    def invoke(*args):
+        _require_network()
+        try:
+            return operation(*args)
+        except TimeoutError as error:
+            raise _CodedError("network_timeout", "The network operation timed out.") from error
+        except (OSError, EOFError) as error:
+            raise _CodedError("network_error", str(error)) from error
+    return invoke
+
+
+def _url_parse(url):
+    if not isinstance(url, str):
+        raise TypeError("Expected a URL as text.")
+    parts = urlsplit(url)
+    return {"scheme": parts.scheme, "host": parts.hostname, "port": parts.port,
+            "path": parts.path, "query": parts.query, "fragment": parts.fragment}
+
+
+def _url_encode(text):
+    from urllib.parse import quote
+
+    if not isinstance(text, str):
+        raise TypeError("Expected text to encode.")
+    return quote(text, safe="")
+
+
+@_net_errors
+def _http_request(method, url, body=None, headers=None, timeout=5):
+    from http.client import HTTPConnection, HTTPException, HTTPSConnection
+
+    if not isinstance(method, str) or method not in ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"):
+        raise ValueError("Use GET, HEAD, POST, PUT, PATCH, or DELETE.")
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username is not None:
+        raise ValueError("Expected an HTTP or HTTPS URL without credentials.")
+    if body is not None and not isinstance(body, str):
+        raise TypeError("An HTTP request body must be text.")
+    if headers is None:
+        headers = {}
+    if not isinstance(headers, dict) or any(not isinstance(key, str) or not isinstance(value, str)
+                                            for key, value in headers.items()):
+        raise TypeError("HTTP headers must be a dictionary of strings.")
+    connection_class = HTTPSConnection if parts.scheme == "https" else HTTPConnection
+    connection = connection_class(parts.hostname, parts.port, timeout=_wait_seconds(timeout))
+    target = parts.path or "/"
+    if parts.query:
+        target += "?" + parts.query
+    try:
+        connection.request(method, target, None if body is None else body.encode("utf-8"), headers)
+        with connection.getresponse() as response:
+            data = response.read(1_048_577)
+            if len(data) > 1_048_576:
+                raise _CodedError("response_too_large", "HTTP responses are limited to one MiB.")
+            return {"status": response.status, "headers": dict(response.getheaders()), "bytes": list(data)}
+    except HTTPException as error:
+        raise _CodedError("network_error", str(error)) from error
+    finally:
+        connection.close()
+
+
+class _Socket:
+    _nexpro_type = "socket"
+
+    def __init__(self, socket, listening=False):
+        from threading import Lock
+
+        self.socket = socket
+        self.listening = listening
+        self.send_lock = Lock()
+        self.receive_lock = Lock()
+
+
+def _network_socket(handle, listening=False):
+    if not isinstance(handle, _Socket) or handle.listening != listening:
+        raise TypeError("Expected a listening socket." if listening else "Expected a connected socket.")
+    return handle.socket
+
+
+@_net_errors
+def _tcp_connect(host, port, timeout=5):
+    from socket import create_connection
+
+    return _Socket(create_connection((host, port), timeout=_wait_seconds(timeout)))
+
+
+@_net_errors
+def _tcp_listen(port=0, timeout=5):
+    from socket import AF_INET, SOCK_STREAM, socket
+
+    server = socket(AF_INET, SOCK_STREAM)
+    try:
+        server.bind(("127.0.0.1", port))
+        server.listen(16)
+        server.settimeout(_wait_seconds(timeout))
+    except (OSError, TypeError, ValueError, OverflowError):
+        server.close()
+        raise
+    return _Socket(server, listening=True)
+
+
+@_net_errors
+def _tcp_accept(handle):
+    server = _network_socket(handle, listening=True)
+    with handle.receive_lock:
+        client, _ = server.accept()
+    client.settimeout(server.gettimeout())
+    return _Socket(client)
+
+
+@_net_errors
+def _tcp_port(handle):
+    return _network_socket(handle, listening=True).getsockname()[1]
+
+
+@_net_errors
+def _tcp_send(handle, message):
+    stream = _network_socket(handle)
+    if not isinstance(message, str):
+        raise TypeError("A network message must be text.")
+    data = message.encode("utf-8")
+    if len(data) > 1_048_576:
+        raise ValueError("Messages are limited to one MiB.")
+    with handle.send_lock:
+        try:
+            stream.sendall(len(data).to_bytes(4, "big") + data)
+        except OSError:
+            stream.close()
+            raise
+
+
+def _read_socket(stream, count, allow_eof=False):
+    data = bytearray()
+    while len(data) < count:
+        part = stream.recv(count - len(data))
+        if not part:
+            if allow_eof and not data:
+                return None
+            raise EOFError("The peer disconnected in the middle of a message.")
+        data.extend(part)
+    return data
+
+
+@_net_errors
+def _tcp_receive(handle):
+    stream = _network_socket(handle)
+    with handle.receive_lock:
+        try:
+            header = _read_socket(stream, 4, allow_eof=True)
+            if header is None:
+                return None
+            count = int.from_bytes(header, "big")
+            if count > 1_048_576:
+                raise _CodedError("message_too_large", "Messages are limited to one MiB.")
+            return _read_socket(stream, count).decode("utf-8")
+        except (OSError, EOFError, ValueError):
+            stream.close()
+            raise
+
+
+@_net_errors
+def _tcp_close(handle):
+    if not isinstance(handle, _Socket):
+        raise TypeError("Expected a socket.")
+    handle.socket.close()
+
+
+HOST_MODULES["std/net"] = {
+    "parse_url": _url_parse, "encode_url": _url_encode, "request": _http_request,
+    "connect": _tcp_connect, "listen": _tcp_listen, "accept": _tcp_accept,
+    "port": _tcp_port, "send": _tcp_send, "receive": _tcp_receive, "close": _tcp_close,
+}
+
+
+# NexPro Database Connectivity
+
+def _ndbc_connect(driver, options=None):
+    if driver == "sqlite":
+        return _sqlite_connect(":memory:" if options is None else options)
+    if driver == "mysql":
+        return _mysql_connect(options)
+    raise ValueError("Choose the sqlite or mysql NDBC driver.")
+
+
+class _NdbcPool:
+    _nexpro_type = "database_pool"
+
+    def __init__(self, driver, options=None, capacity=4):
+        from threading import current_thread
+
+        if type(capacity) is not int or not 1 <= capacity <= 16:
+            raise ValueError("Database pool capacity must be between 1 and 16.")
+        if driver not in ("sqlite", "mysql"):
+            raise ValueError("Choose the sqlite or mysql NDBC driver.")
+        if driver == "sqlite" and options in (None, ":memory:") and capacity != 1:
+            raise ValueError("An in-memory SQLite pool requires capacity 1.")
+        # Resolve and validate the capability now. Capture only the connection
+        # settings, so each subsequent checkout still needs the same grant.
+        if driver == "sqlite":
+            _host_path("." if options in (None, ":memory:") else options)
+        else:
+            _require_network()
+        self.driver = driver
+        self.options = dict(options) if isinstance(options, dict) else options
+        self.capability = _HOST.get()
+        self.capacity = capacity
+        self.owner = current_thread()
+        self.idle = []
+        self.leased = set()
+        self.closed = False
+
+
+class _NdbcLease:
+    _nexpro_type = "database_lease"
+
+    def __init__(self, pool, database):
+        self.pool = pool
+        self.database = database
+        self.closed = False
+        self.cursors = set()
+
+
+def _check_pool(pool):
+    from threading import current_thread
+
+    if not isinstance(pool, _NdbcPool):
+        raise TypeError("Expected an NDBC connection pool.")
+    if pool.owner is not current_thread():
+        raise _CodedError("database_thread", "Use the pool from the thread that created it.")
+    if pool.capability != _HOST.get():
+        raise _CodedError("permission_denied", "Use the same host capabilities that created the pool.")
+
+
+def _ndbc_acquire(pool):
+    _check_pool(pool)
+    if pool.closed:
+        raise _CodedError("pool_closed", "The database pool is closed.")
+    if len(pool.leased) == pool.capacity:
+        raise _CodedError("pool_full", "The database pool is at capacity.")
+    database = pool.idle.pop() if pool.idle else _ndbc_connect(pool.driver, pool.options)
+    lease = _NdbcLease(pool, database)
+    pool.leased.add(lease)
+    return lease
+
+
+def _ndbc_database(handle):
+    if isinstance(handle, _NdbcLease):
+        _check_pool(handle.pool)
+        if handle.closed:
+            raise _CodedError("database_closed", "The database lease has been released.")
+        return handle.database
+    if not isinstance(handle, _Database):
+        raise TypeError("Expected an NDBC connection or lease.")
+    return handle
+
+
+def _ndbc_release(lease):
+    if not isinstance(lease, _NdbcLease):
+        raise TypeError("Expected an NDBC connection lease.")
+    pool = lease.pool
+    _check_pool(pool)
+    if lease.closed:
+        return
+    try:
+        for cursor in tuple(lease.cursors):
+            _ndbc_cursor_close(cursor)
+        _sql_rollback(lease.database)
+    except (TypeError, ValueError):
+        _sql_close(lease.database)
+        raise
+    else:
+        pool.idle.append(lease.database)
+    finally:
+        lease.closed = True
+        pool.leased.remove(lease)
+
+
+def _ndbc_pool_close(pool):
+    _check_pool(pool)
+    if pool.leased:
+        raise _CodedError("pool_in_use", "Release leased connections before closing the pool.")
+    pool.closed = True
+    while pool.idle:
+        _sql_close(pool.idle.pop())
+
+
+def _ndbc_translation(sql):
+    # Common positional placeholders remain literal inside quotes and
+    # comments, and percent signs are escaped for PyMySQL's interpolation.
+    import re
+
+    tokens = re.compile(r"""'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|--[^\r\n]*|/\*[\s\S]*?\*/|\?|['"`#]""")
+    if "\\" in sql:
+        raise ValueError("Use SQL parameters for values containing backslashes.")
+    position = 0
+    pieces = []
+    for match in tokens.finditer(sql):
+        text = match.group()
+        if text in ("'", '"', "`", "#"):
+            raise ValueError("Use portable SQL quoting and -- or /* */ comments.")
+        pieces.append(sql[position:match.start()].replace("%", "%%"))
+        pieces.append("%s" if text == "?" else text.replace("%", "%%"))
+        position = match.end()
+    pieces.append(sql[position:].replace("%", "%%"))
+    return "".join(pieces)
+
+
+def _ndbc_statement(database, sql, parameters):
+    if not isinstance(sql, str) or (parameters is not None and not isinstance(parameters, list)):
+        raise TypeError("Use SQL text and a list of positional parameters.")
+    return _ndbc_translation(sql) if database.driver == "mysql" and parameters is not None else sql
+
+
+def _ndbc_execute(handle, sql, parameters=None):
+    database = _ndbc_database(handle)
+    return _sql_execute(database, _ndbc_statement(database, sql, parameters), parameters)
+
+
+class _NdbcCursor:
+    _nexpro_type = "database_cursor"
+
+    def __init__(self, handle, cursor):
+        self.handle = handle
+        self.cursor = cursor
+        self.names = [column[0] for column in cursor.description]
+        if len(self.names) != len(set(self.names)):
+            raise _CodedError("database_error", "Use unique column labels in query results.")
+        self.closed = False
+        if isinstance(handle, _NdbcLease):
+            handle.cursors.add(self)
+
+
+def _ndbc_query(handle, sql, parameters=None):
+    database = _ndbc_database(handle)
+    sql = _ndbc_statement(database, sql, parameters)
+    if parameters is not None and any(value is not None and type(value) not in (str, int, float, bool)
+                                      for value in parameters):
+        raise TypeError("SQL parameters must be text, a number, a boolean, or null.")
+    cursor = database.connection.cursor()
+    try:
+        if parameters is None:
+            cursor.execute(sql)
+        else:
+            cursor.execute(sql, parameters)
+        if cursor.description is None:
+            raise _CodedError("database_error", "A query cursor requires a result set.")
+        return _NdbcCursor(handle, cursor)
+    except database.errors as error:
+        cursor.close()
+        raise _CodedError("database_error", str(error)) from error
+    except (TypeError, ValueError):
+        cursor.close()
+        raise
+
+
+def _ndbc_checked_cursor(result):
+    if not isinstance(result, _NdbcCursor):
+        raise TypeError("Expected an NDBC result cursor.")
+    if result.closed:
+        raise _CodedError("database_closed", "The result cursor is closed.")
+    return _ndbc_database(result.handle)
+
+
+def _ndbc_next(result):
+    database = _ndbc_checked_cursor(result)
+    try:
+        row = result.cursor.fetchone()
+    except database.errors as error:
+        raise _CodedError("database_error", str(error)) from error
+    return None if row is None else dict(zip(result.names, row))
+
+
+def _ndbc_columns(result):
+    _ndbc_checked_cursor(result)
+    return list(result.names)
+
+
+def _ndbc_cursor_close(result):
+    if isinstance(result, _NdbcCursor) and result.closed:
+        return
+    database = _ndbc_checked_cursor(result)
+    try:
+        result.cursor.close()
+    except database.errors as error:
+        raise _CodedError("database_error", str(error)) from error
+    finally:
+        result.closed = True
+        if isinstance(result.handle, _NdbcLease):
+            result.handle.cursors.discard(result)
+
+
+def _ndbc_close(handle):
+    if isinstance(handle, _NdbcLease):
+        _ndbc_release(handle)
+    else:
+        _sql_close(_ndbc_database(handle))
+
+
+HOST_MODULES["std/ndbc"] = {
+    "connect": _ndbc_connect, "execute": _ndbc_execute, "query": _ndbc_query,
+    "next": _ndbc_next, "columns": _ndbc_columns, "close_cursor": _ndbc_cursor_close,
+    "begin": lambda handle: _sql_begin(_ndbc_database(handle)),
+    "commit": lambda handle: _sql_commit(_ndbc_database(handle)),
+    "rollback": lambda handle: _sql_rollback(_ndbc_database(handle)),
+    "close": _ndbc_close, "pool": _NdbcPool, "acquire": _ndbc_acquire, "release": _ndbc_release,
+    "close_pool": _ndbc_pool_close,
+}

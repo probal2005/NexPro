@@ -11,6 +11,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 
 [project.optional-dependencies]
+vision = ["opencv-python-headless>=4.10,<4.12", "Pillow>=11,<13"]
 timezones = ["tzdata>=2025.2"]
 mysql = ["PyMySQL>=1.2.4,<2"]
 mongo = ["pymongo>=4.10,<5"]

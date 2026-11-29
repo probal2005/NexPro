@@ -1,0 +1,50 @@
+import "std/net" as net
+import "std/task" as tasks
+
+function broadcast(server)
+    first = net.accept(server)
+    try
+        second = net.accept(server)
+        try
+            message = net.receive(first)
+            net.send(second, "First: " + message)
+            reply = net.receive(second)
+            net.send(first, "Second: " + reply)
+        finally
+            net.close(second)
+        end
+    finally
+        net.close(first)
+    end
+end
+
+function chat(server)
+    pool = tasks.pool(1)
+    try
+        worker = tasks.start(pool, broadcast, [server])
+        first = net.connect("127.0.0.1", net.port(server))
+        try
+            second = net.connect("127.0.0.1", net.port(server))
+            try
+                net.send(first, "Hello")
+                say net.receive(second)
+                net.send(second, "Hi")
+                say net.receive(first)
+                tasks.result(worker)
+            finally
+                net.close(second)
+            end
+        finally
+            net.close(first)
+        end
+    finally
+        tasks.close(pool)
+    end
+end
+
+server = net.listen()
+try
+    chat(server)
+finally
+    net.close(server)
+end
