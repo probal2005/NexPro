@@ -1,0 +1,12 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.report(json.parse('{"batches":"batch,good,rejected,rework\\nB1,90,5,5\\nB2,0,0,0\\n"}'))) == json.stringify(json.parse('{"batches":[{"batch":"B1","total":100,"yield_bps":9000,"rejected_bps":500,"rework_bps":500},{"batch":"B2","total":0,"yield_bps":null,"rejected_bps":null,"rework_bps":null}],"batch_count":2}'))
+caught = false
+try
+    rules.report(json.parse('{"batches":"batch,good,rejected,rework\\nB1,90,-5,5\\n"}'))
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

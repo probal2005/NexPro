@@ -1,0 +1,12 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.report(json.parse('{"sales":"payout,kind,cents\\nA,sale,1000\\nA,refund,200\\nA,fee,50\\nB,sale,700\\n","payouts":"payout,cents\\nA,750\\nB,650\\nC,100\\n"}'))) == json.stringify(json.parse('{"payouts":[{"payout":"A","sales_cents":1000,"refunds_cents":200,"fees_cents":50,"expected_cents":750,"paid_cents":750,"difference_cents":0,"status":"matched"},{"payout":"B","sales_cents":700,"refunds_cents":0,"fees_cents":0,"expected_cents":700,"paid_cents":650,"difference_cents":-50,"status":"amount_mismatch"},{"payout":"C","sales_cents":0,"refunds_cents":0,"fees_cents":0,"expected_cents":0,"paid_cents":100,"difference_cents":100,"status":"unexpected_payout"}],"differences":2}'))
+caught = false
+try
+    rules.report(json.parse('{"sales":"payout,kind,cents\\nA,sale,1000\\n","payouts":"payout,cents\\nA,750\\nA,750\\n"}'))
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

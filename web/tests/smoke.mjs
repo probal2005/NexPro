@@ -172,6 +172,9 @@ try {
     ['savings-goal', 'months', 3], ['recipe-scaling', 'servings', 6],
     ['transit-fare-cap', 'total_cents', 1200], ['attendance-risk', 'classes_needed', 4],
     ['solar-bill-credit', 'bill_cents', 400], ['event-venue-budget', 'cheapest', 'Studio'],
+    ['payment-settlement', 'differences', 2], ['grant-spending', 'over_budget_categories', 1],
+    ['recall-traceback', 'total_units', 20], ['food-donation', 'unallocated_units', 4],
+    ['meter-anomaly', 'issue_count', 3], ['production-yield', 'batch_count', 2],
   ]) {
     await page.goto(new URL(`projects/${slug}/`, base).href);
     await page.getByText('Result updated.', { exact: true }).waitFor();

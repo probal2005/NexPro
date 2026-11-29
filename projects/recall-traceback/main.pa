@@ -1,0 +1,4 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+say json.stringify(rules.report(json.parse(input())))

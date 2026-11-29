@@ -1,0 +1,43 @@
+import "std/csv" as csv
+import "std/text" as text
+export report
+
+function amount(value: string) -> integer
+    parsed = text.parse_int(value)
+    if parsed == null or parsed < 0
+        throw "invalid_input", "Expected a nonnegative whole number in a CSV field."
+    end
+    return parsed
+end
+
+function required(value: string) -> string
+    if trim(value) == ""
+        throw "invalid_input", "A CSV identifier is empty."
+    end
+    return trim(value)
+end
+
+function rate(count: integer, total: integer) -> integer?
+    if total == 0
+        return null
+    end
+    return (20000 * count + total) // (2 * total)
+end
+
+function report(data: dictionary) -> dictionary
+    rows = []
+    seen = {}
+    for row in csv.parse(data["batches"], ["batch", "good", "rejected", "rework"])
+        batch = required(row["batch"])
+        good = amount(row["good"])
+        rejected = amount(row["rejected"])
+        rework = amount(row["rework"])
+        if get(seen, batch, false)
+            throw "invalid_input", "Duplicate batch ID."
+        end
+        seen[batch] = true
+        total = good + rejected + rework
+        append(rows, {"batch": batch, "total": total, "yield_bps": rate(good, total), "rejected_bps": rate(rejected, total), "rework_bps": rate(rework, total)})
+    end
+    return {"batches": rows, "batch_count": len(rows)}
+end

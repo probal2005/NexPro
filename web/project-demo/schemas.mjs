@@ -7,6 +7,14 @@ const list = (label, itemName, item) => ({ type: 'list', label, itemName, item }
 const rows = (label, itemName, fields) => list(label, itemName, object(fields));
 
 export const schemas = {
+  'payment-settlement': object({sales: multiline('Sales, refunds and fees CSV'), payouts: multiline('Processor payouts CSV')}),
+  'grant-spending': object({allocations: multiline('Grant allocations CSV'), expenses: multiline('Expenses CSV')}),
+  'recall-traceback': object({lot: text('Recalled lot ID'), shipments: multiline('Shipment records CSV')}),
+  'food-donation': object({
+    as_of: text('Planning date (YYYY-MM-DD)'), donations: multiline('Donation lots CSV'), sites: multiline('Receiving sites CSV'),
+  }),
+  'meter-anomaly': object({threshold: number('Maximum daily usage', '1'), readings: multiline('Meter readings CSV')}),
+  'production-yield': object({batches: multiline('Production batches CSV')}),
   'savings-goal': object({
     target: text('Savings target'), starting: text('Starting balance'), monthly: text('Monthly deposit'),
   }),

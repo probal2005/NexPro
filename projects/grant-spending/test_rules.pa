@@ -1,0 +1,12 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.report(json.parse('{"allocations":"category,cents\\nTravel,30000\\nEquipment,50000\\n","expenses":"category,cents\\nEquipment,52000\\nTravel,10000\\nTravel,5000\\n"}'))) == json.stringify(json.parse('{"categories":[{"category":"Equipment","allocated_cents":50000,"spent_cents":52000,"remaining_cents":-2000},{"category":"Travel","allocated_cents":30000,"spent_cents":15000,"remaining_cents":15000}],"remaining_cents":13000,"over_budget_categories":1}'))
+caught = false
+try
+    rules.report(json.parse('{"allocations":"category,cents\\nTravel,30000\\n","expenses":"category,cents\\nOther,1000\\n"}'))
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

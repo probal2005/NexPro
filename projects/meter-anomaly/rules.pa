@@ -1,0 +1,45 @@
+import "std/csv" as csv
+import "std/text" as text
+import "std/date" as dates
+export report
+
+function amount(value: string) -> integer
+    parsed = text.parse_int(value)
+    if parsed == null or parsed < 0
+        throw "invalid_input", "Expected a nonnegative whole number in a CSV field."
+    end
+    return parsed
+end
+
+function report(data: dictionary) -> dictionary
+    threshold = data["threshold"]
+    if type_of(threshold) != "integer" or threshold < 0
+        throw "invalid_input", "Threshold must be a nonnegative integer."
+    end
+    readings = {}
+    for row in csv.parse(data["readings"], ["date", "reading"])
+        day = dates.parse(row["date"])
+        if get(readings, day, null) != null
+            throw "invalid_input", "Duplicate reading date."
+        end
+        readings[day] = amount(row["reading"])
+    end
+    issues = []
+    previous = null
+    for day in sorted(keys(readings))
+        if previous != null
+            days = dates.days_between(previous, day)
+            usage = readings[day] - readings[previous]
+            if days > 1
+                append(issues, {"date": f"{day}", "kind": "missing_days", "value": days - 1})
+            end
+            if usage < 0
+                append(issues, {"date": f"{day}", "kind": "meter_reset", "value": usage})
+            elif usage > threshold * days
+                append(issues, {"date": f"{day}", "kind": "high_usage", "value": usage})
+            end
+        end
+        previous = day
+    end
+    return {"issues": issues, "issue_count": len(issues)}
+end

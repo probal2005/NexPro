@@ -77,3 +77,14 @@ Follow the [advanced project lab](../learn%20nexpro/advanced-project-lab.md) for
 | [Class Attendance Risk Checker](attendance-risk/) | Finds how many future classes are needed to meet a target. | [Open](https://nexpro-playground.vercel.app/projects/attendance-risk/) |
 | [Solar Bill Credit Estimator](solar-bill-credit/) | Estimates monthly solar credits and the amount owed. | [Open](https://nexpro-playground.vercel.app/projects/solar-bill-credit/) |
 | [Event Venue Budget Planner](event-venue-budget/) | Ranks venues by total cost and excludes undersized venues. | [Open](https://nexpro-playground.vercel.app/projects/event-venue-budget/) |
+
+## CSV validation and business reports
+
+| Project | What it does | Live form |
+| --- | --- | --- |
+| [Payment Settlement Reconciler](payment-settlement/) | Match sales, refunds and fees to processor payouts. | [Open](https://nexpro-playground.vercel.app/projects/payment-settlement/) |
+| [Grant Spending Monitor](grant-spending/) | Compare grant allocations with actual spending and flag overspending. | [Open](https://nexpro-playground.vercel.app/projects/grant-spending/) |
+| [Product Recall Traceback](recall-traceback/) | Find shipments and stores affected by a recalled lot. | [Open](https://nexpro-playground.vercel.app/projects/recall-traceback/) |
+| [Food Donation Allocation](food-donation/) | Allocate usable food lots based on expiry, receiving capacity and priority. | [Open](https://nexpro-playground.vercel.app/projects/food-donation/) |
+| [Utility Meter Anomaly Report](meter-anomaly/) | Flag missing dates, meter resets and above-threshold usage. | [Open](https://nexpro-playground.vercel.app/projects/meter-anomaly/) |
+| [Production Yield Report](production-yield/) | Calculate good, rejected and rework rates for each production batch. | [Open](https://nexpro-playground.vercel.app/projects/production-yield/) |

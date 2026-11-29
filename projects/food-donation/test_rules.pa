@@ -1,0 +1,12 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.report(json.parse('{"as_of":"2024-05-10","donations":"lot,expires,units\\nA,2024-05-12,12\\nB,2024-05-11,8\\nC,2024-05-09,5\\n","sites":"site,capacity,priority\\nEast,6,2\\nWest,10,1\\n"}'))) == json.stringify(json.parse('{"allocations":[{"lot":"B","site":"West","units":8},{"lot":"A","site":"West","units":2},{"lot":"A","site":"East","units":6}],"unallocated_units":4,"expired_units":5}'))
+caught = false
+try
+    rules.report(json.parse('{"as_of":"2024-05-10","donations":"lot,expires,units\\nA,2024-05-12,12\\n","sites":"site,capacity,priority\\nEast,-1,2\\n"}'))
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

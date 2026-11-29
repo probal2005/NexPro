@@ -1,0 +1,70 @@
+import "std/csv" as csv
+import "std/text" as text
+import "std/date" as dates
+import "std/list" as lists
+export report
+
+function amount(value: string) -> integer
+    parsed = text.parse_int(value)
+    if parsed == null or parsed < 0
+        throw "invalid_input", "Expected a nonnegative whole number in a CSV field."
+    end
+    return parsed
+end
+
+function required(value: string) -> string
+    if trim(value) == ""
+        throw "invalid_input", "A CSV identifier is empty."
+    end
+    return trim(value)
+end
+
+function report(data: dictionary) -> dictionary
+    on = dates.parse(data["as_of"])
+    stock = []
+    receivers = []
+    seen_lots = {}
+    seen_sites = {}
+    expired = 0
+    for row in csv.parse(data["donations"], ["lot", "expires", "units"])
+        lot = required(row["lot"])
+        expires = dates.parse(row["expires"])
+        units = amount(row["units"])
+        if get(seen_lots, lot, false)
+            throw "invalid_input", "Duplicate donation lot."
+        end
+        seen_lots[lot] = true
+        if expires < on
+            expired = expired + units
+        else
+            append(stock, {"lot": lot, "expires": expires, "units": units})
+        end
+    end
+    for row in csv.parse(data["sites"], ["site", "capacity", "priority"])
+        site = required(row["site"])
+        if get(seen_sites, site, false)
+            throw "invalid_input", "Duplicate receiving site."
+        end
+        seen_sites[site] = true
+        append(receivers, {"site": site, "capacity": amount(row["capacity"]), "priority": amount(row["priority"])})
+    end
+    rows = []
+    left = 0
+    ranked_sites = lists.sort_by(receivers, |item| (item["priority"], item["site"]))
+    for lot in lists.sort_by(stock, |item| (item["expires"], item["lot"]))
+        available = lot["units"]
+        for site in ranked_sites
+            if available == 0
+                break
+            end
+            units = min([available, site["capacity"]])
+            if units > 0
+                append(rows, {"lot": lot["lot"], "site": site["site"], "units": units})
+                site["capacity"] = site["capacity"] - units
+                available = available - units
+            end
+        end
+        left = left + available
+    end
+    return {"allocations": rows, "unallocated_units": left, "expired_units": expired}
+end

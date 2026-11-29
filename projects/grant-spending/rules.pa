@@ -1,0 +1,52 @@
+import "std/csv" as csv
+import "std/text" as text
+export report
+
+function amount(value: string) -> integer
+    parsed = text.parse_int(value)
+    if parsed == null or parsed < 0
+        throw "invalid_input", "Expected a nonnegative whole number in a CSV field."
+    end
+    return parsed
+end
+
+function required(value: string) -> string
+    if trim(value) == ""
+        throw "invalid_input", "A CSV identifier is empty."
+    end
+    return trim(value)
+end
+
+function report(data: dictionary) -> dictionary
+    let grants: list = csv.parse(data["allocations"], ["category", "cents"])
+    let costs: list = csv.parse(data["expenses"], ["category", "cents"])
+    budgets = {}
+    spent = {}
+    for row in grants
+        category = required(row["category"])
+        if get(budgets, category, null) != null
+            throw "invalid_input", "Duplicate allocation category."
+        end
+        budgets[category] = amount(row["cents"])
+    end
+    for row in costs
+        category = required(row["category"])
+        if get(budgets, category, null) == null
+            throw "invalid_input", "Expense category has no allocation."
+        end
+        spent[category] = get(spent, category, 0) + amount(row["cents"])
+    end
+    rows = []
+    remaining = 0
+    over = 0
+    for category in sorted(keys(budgets))
+        used = get(spent, category, 0)
+        balance = budgets[category] - used
+        remaining = remaining + balance
+        if balance < 0
+            over = over + 1
+        end
+        append(rows, {"category": category, "allocated_cents": budgets[category], "spent_cents": used, "remaining_cents": balance})
+    end
+    return {"categories": rows, "remaining_cents": remaining, "over_budget_categories": over}
+end

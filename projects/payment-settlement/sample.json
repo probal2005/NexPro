@@ -1,0 +1,1 @@
+{"sales":"payout,kind,cents\nA,sale,1000\nA,refund,200\nA,fee,50\nB,sale,700\n","payouts":"payout,cents\nA,750\nB,650\nC,100\n"}

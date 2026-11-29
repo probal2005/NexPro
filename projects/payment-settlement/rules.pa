@@ -1,0 +1,69 @@
+import "std/csv" as csv
+import "std/text" as text
+export report
+
+function amount(value: string) -> integer
+    parsed = text.parse_int(value)
+    if parsed == null or parsed < 0
+        throw "invalid_input", "Expected a nonnegative whole number in a CSV field."
+    end
+    return parsed
+end
+
+function required(value: string) -> string
+    if trim(value) == ""
+        throw "invalid_input", "A CSV identifier is empty."
+    end
+    return trim(value)
+end
+
+function report(data: dictionary) -> dictionary
+    let sales: list = csv.parse(data["sales"], ["payout", "kind", "cents"])
+    let payouts: list = csv.parse(data["payouts"], ["payout", "cents"])
+    groups = {}
+    for row in sales
+        id = required(row["payout"])
+        kind = row["kind"]
+        cents = amount(row["cents"])
+        group = get(groups, id, {"sale": 0, "refund": 0, "fee": 0})
+        if not (kind == "sale" or kind == "refund" or kind == "fee")
+            throw "invalid_input", "Transaction kind must be sale, refund, or fee."
+        end
+        group[kind] = group[kind] + cents
+        groups[id] = group
+    end
+    actual = {}
+    for row in payouts
+        id = required(row["payout"])
+        if get(actual, id, null) != null
+            throw "invalid_input", "Duplicate payout ID."
+        end
+        actual[id] = amount(row["cents"])
+    end
+    ids = keys(groups)
+    for id in keys(actual)
+        if get(groups, id, null) == null
+            append(ids, id)
+        end
+    end
+    rows = []
+    differences = 0
+    for id in sorted(ids)
+        group = get(groups, id, {"sale": 0, "refund": 0, "fee": 0})
+        expected = group["sale"] - group["refund"] - group["fee"]
+        paid = get(actual, id, 0)
+        status = "matched"
+        if get(groups, id, null) == null
+            status = "unexpected_payout"
+        elif get(actual, id, null) == null
+            status = "missing_payout"
+        elif expected != paid
+            status = "amount_mismatch"
+        end
+        if status != "matched"
+            differences = differences + 1
+        end
+        append(rows, {"payout": id, "sales_cents": group["sale"], "refunds_cents": group["refund"], "fees_cents": group["fee"], "expected_cents": expected, "paid_cents": paid, "difference_cents": paid - expected, "status": status})
+    end
+    return {"payouts": rows, "differences": differences}
+end

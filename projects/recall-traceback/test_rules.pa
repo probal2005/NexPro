@@ -1,0 +1,12 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.report(json.parse('{"lot":"L7","shipments":"shipment,lot,store,units\\nS1,L7,North,14\\nS2,L8,West,4\\nS3,L7,East,6\\n"}'))) == json.stringify(json.parse('{"lot":"L7","shipments":[{"shipment":"S1","store":"North","units":14},{"shipment":"S3","store":"East","units":6}],"stores":["East","North"],"total_units":20}'))
+caught = false
+try
+    rules.report(json.parse('{"lot":"L7","shipments":"shipment,lot,store,units\\nS1,L7,North,0\\n"}'))
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

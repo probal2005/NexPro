@@ -1,0 +1,12 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.report(json.parse('{"threshold":50,"readings":"date,reading\\n2024-05-04,220\\n2024-05-01,100\\n2024-05-02,180\\n2024-05-05,30\\n"}'))) == json.stringify(json.parse('{"issues":[{"date":"2024-05-02","kind":"high_usage","value":80},{"date":"2024-05-04","kind":"missing_days","value":1},{"date":"2024-05-05","kind":"meter_reset","value":-190}],"issue_count":3}'))
+caught = false
+try
+    rules.report(json.parse('{"threshold":50,"readings":"date,reading\\n2024-05-01,100\\n2024-05-01,200\\n"}'))
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

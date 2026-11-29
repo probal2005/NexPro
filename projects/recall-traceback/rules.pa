@@ -1,0 +1,43 @@
+import "std/csv" as csv
+import "std/text" as text
+export report
+
+function amount(value: string) -> integer
+    parsed = text.parse_int(value)
+    if parsed == null or parsed < 0
+        throw "invalid_input", "Expected a nonnegative whole number in a CSV field."
+    end
+    return parsed
+end
+
+function required(value: string) -> string
+    if trim(value) == ""
+        throw "invalid_input", "A CSV identifier is empty."
+    end
+    return trim(value)
+end
+
+function report(data: dictionary) -> dictionary
+    lot = required(data["lot"])
+    rows = []
+    stores = {}
+    seen = {}
+    total = 0
+    for row in csv.parse(data["shipments"], ["shipment", "lot", "store", "units"])
+        id = required(row["shipment"])
+        store = required(row["store"])
+        row_lot = required(row["lot"])
+        units = amount(row["units"])
+        key = (id, row_lot, store)
+        if get(seen, key, false) or units == 0
+            throw "invalid_input", "Use unique shipment, lot and store combinations with positive units."
+        end
+        seen[key] = true
+        if row_lot == lot
+            append(rows, {"shipment": id, "store": store, "units": units})
+            stores[store] = true
+            total = total + units
+        end
+    end
+    return {"lot": lot, "shipments": rows, "stores": sorted(keys(stores)), "total_units": total}
+end
