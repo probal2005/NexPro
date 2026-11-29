@@ -17,7 +17,7 @@ python -m pip install '.[science,ml]'
 From a downloaded release wheel:
 
 ```sh
-python -m pip install './nexpro-8.0.0-py3-none-any.whl[science,ml]'
+python -m pip install './nexpro-11.0.1-py3-none-any.whl[science,ml]'
 ```
 
 | Extra | Installs | NexPro modules |

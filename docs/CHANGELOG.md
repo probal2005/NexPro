@@ -4,6 +4,14 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v11.0.1
+
+- Aligned class method resolution and assignment diagnostics in both execution modes.
+- Added static checks for standard library calls and constant rebinding in loops and other bindings.
+- Enforced parameter annotations on reassignment and checked list and dictionary writes through aliases.
+- Made dependency locks portable across LF and CRLF checkouts, retaining format 1 compatibility.
+- Updated installation guidance and moved lexer-only snippets into test fixtures.
+
 ## v11.0.0
 
 - Added structured HTML documents, metadata, asset names, table helpers, and escaped text and attributes.

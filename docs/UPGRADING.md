@@ -1,5 +1,12 @@
 # Upgrade NexPro
 
+## Upgrade to NexPro 11.0.1
+
+Recompile applications for consistent name resolution and assignment source
+locations. Review collection writes that change the element type of an
+annotated list or dictionary. Existing locks are accepted. New locks use
+a portable format and require 11.0.1 or later.
+
 ## Upgrade to NexPro 11.0
 
 Regenerate standalone Python to use the new [web API](web-platform.md).

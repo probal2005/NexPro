@@ -48,7 +48,7 @@ Install the appropriate extra in the same Python environment used to run
 NexPro or generated Python:
 
 ```sh
-python -m pip install './nexpro-8.0.0-py3-none-any.whl[mysql]'
+python -m pip install './nexpro-11.0.1-py3-none-any.whl[mysql]'
 ```
 
 From a source checkout, use `python -m pip install '.[mysql]'` or
@@ -84,7 +84,7 @@ your version requirement. Commit the application manifest and
 `nexpro.lock`, and make the same installed artifact available when rebuilding.
 
 `nexpro lock` records the resolved graph and SHA-256 fingerprints of
-dependency manifests and source. Run, check, compile, test, bundle, and dependency inspection verify an existing lock.
+dependency manifests and source. New locks normalize CRLF to LF and the CLI accepts existing format 1 locks. Run, check, compile, test, bundle, and dependency inspection verify an existing lock.
 Review source changes before refreshing the lock. Registry directories can
 be shared through ordinary file sync within a trusted group.
 

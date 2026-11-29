@@ -88,11 +88,11 @@ Examples
 
 python tests/test_lexer.py examples/variables.pa
 
-python tests/test_lexer.py examples/numbers.pa
+python tests/test_lexer.py tests/fixtures/lexer/numbers.pa
 
-python tests/test_lexer.py examples/string.pa
+python tests/test_lexer.py tests/fixtures/lexer/string.pa
 
-python tests/test_lexer.py examples/operators.pa
+python tests/test_lexer.py tests/fixtures/lexer/operators.pa
 
 python tests/test_lexer.py examples/if.pa
 

@@ -208,6 +208,8 @@ class Parser:
 
     def locate(self, node, token):
         node.location = (self.filename or "<input>", token.line)
+        if "column" not in vars(node):
+            node.column = token.column
         return node
 
     def primary(self):

@@ -8,7 +8,7 @@ Use `list[Invoice]` or `dictionary[string, integer]` to declare the expected con
 
 ## Advantages and limits
 
-Mismatch paths locate a bad item. Collection contents are checked at annotated boundaries, including when an annotated record field is assigned. An in-place mutation is seen by a later boundary check.
+Mismatch paths locate a bad item. The runtime checks collection contents at annotated boundaries and validates later writes while the annotation is active. A failed write leaves the original contents unchanged, including when the collection is edited through another name.
 
 ## Runnable example
 

@@ -13,6 +13,7 @@ Author: Probal Dhali
 class Node:
     """Base class for every AST node."""
     location = None
+    column = 1
 
 
 # ==========================================================

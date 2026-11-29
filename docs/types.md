@@ -21,9 +21,13 @@ end
 
 A `let` declaration belongs to the current function or module scope. Its
 initializer and later assignments must fit the declared type at runtime.
-Parameter, return, and record field annotations also apply at their runtime
-boundaries. A list or dictionary annotation checks its contents at those
-boundaries. Editing the collection in place does not trigger a new check.
+Parameters also preserve their annotations after entry. Return and record
+field values are checked at their boundaries. While a list or dictionary is
+held by an annotated binding, parameter, or record field, collection writes
+validate its declared element and key types, including writes through an
+alias and to nested containers. Failed writes leave the collection unchanged.
+A constant protects its binding. Collection items remain editable when the
+new values satisfy their types.
 
 `T?` means `T | null`. Compare a variable to `null` before member access, use
 `?.` for optional access, or supply a fallback with `??`. The checker can

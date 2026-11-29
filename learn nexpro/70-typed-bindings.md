@@ -12,8 +12,8 @@ say stock
 The output is `6`. Add `stock = "six"` to see the checker flag that
 assignment when you run `nexpro check --types file.pa`. The extra check is
 opt-in and can be applied one program at a time. An invalid assignment also
-fails at runtime. Collection types are checked at typed boundaries, so a
-separate operation that mutates a list in place does not check the binding.
+fails at runtime. Typed collection writes also validate the element or key type, even
+when a second name refers to the same collection.
 
 **Practice.** Declare a `decimal` price and calculate a subtotal. Insert an
 assignment of the wrong type and check the diagnostic's line number.

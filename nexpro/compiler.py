@@ -27,7 +27,7 @@ _globals = _TypedScope()
 _functions = {}
 _aliases = {}
 _module_cache = {}
-_builtins = {**DATA_BUILTINS, "len": len, "int": _to_int, "type_of": _type_of, "float": float, "input": input, "append": list.append}
+_builtins = {**DATA_BUILTINS, "len": len, "int": _to_int, "type_of": _type_of, "float": float, "input": input, "append": _list_append}
 
 
 def _error_frames(error):
@@ -79,10 +79,10 @@ def _call(scope, globals_, functions, aliases, namespace, name, arguments, named
             return local.invoke(arguments, named)
     if namespace is not None and namespace not in aliases:
         owner = scope.get(namespace, globals_.get(namespace))
-        if owner is None:
-            owner = functions.get(namespace)
         if isinstance(owner, (_Instance, _Class)):
             return _invoke_method(owner, name, arguments, named)
+        if isinstance(functions.get(namespace), _Class):
+            return _invoke_method(functions[namespace], name, arguments, named)
     target = functions if namespace is None else _module(aliases, namespace)[1]
     if name not in target:
         if namespace is None and name in _builtins:
@@ -183,10 +183,6 @@ def _load_module(path, factory):
     if path not in _module_cache:
         _module_cache[path] = factory()
     return _module_cache[path]
-
-
-def _set_item(sequence, index, value):
-    sequence[index] = value
 
 
 if __name__ == '__main__':
@@ -403,7 +399,7 @@ def _statements(statements, lines, indent, method_table=None):
                        f"lambda name: _resolve_annotation(_functions, _aliases, name), {statement.constant!r})", statement)
         elif isinstance(statement, Assign):
             value = _expression(statement.value, lines, indent)
-            lines.append(f"{indent}_scope[{statement.variable.name!r}] = {value}")
+            lines.emit(f"{indent}_scope[{statement.variable.name!r}] = {value}", statement)
         elif isinstance(statement, SetItem):
             target = statement.target
             if isinstance(target, Member):
@@ -576,6 +572,10 @@ def _statements(statements, lines, indent, method_table=None):
                     lines.append(
                         f"{body_indent}_validate_function_value(_functions, _aliases, {statement.name!r}, "
                         f"{parameter!r}, {expected!r}, _scope[{parameter!r}], _scope.type_arguments)"
+                    )
+                    lines.append(
+                        f"{body_indent}_scope.bind_annotation({parameter!r}, {expected!r}, "
+                        "lambda name: _resolve_annotation(_functions, _aliases, name))"
                     )
                 _statements(statement.body, lines, body_indent)
                 lines.append(f"{body_indent}return None")

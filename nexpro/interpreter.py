@@ -52,7 +52,7 @@ from nexpro.libraries import MODULES
 from nexpro.errors import EXECUTION_ERRORS
 from nexpro.errors import RuntimeError as NexProRuntimeError
 from nexpro.runtime import Runtime
-from nexpro.standard import _FunctionValue, _Enum, _method_identity, _lexical_binding, _Iterator, _Class, _Instance, _Interface, _exception_constructor, _exception_matches, _invoke_method, _decorate, _bindings, _display_text, _matches_type, _matches_value, _binary_value, _unary_number, _Record, _read_index, _optional_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
+from nexpro.standard import _FunctionValue, _Enum, _method_identity, _lexical_binding, _Iterator, _Class, _Instance, _Interface, _exception_constructor, _exception_matches, _invoke_method, _decorate, _bindings, _display_text, _matches_type, _matches_value, _binary_value, _unary_number, _Record, _read_index, _optional_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of, _list_append, _set_item
 
 
 class _ReturnFromFunction(Exception):
@@ -117,7 +117,7 @@ class Interpreter:
             "type_of": _type_of,
             "float": float,
             "input": read_input,
-            "append": list.append,
+            "append": _list_append,
         }
 
     # ---------------------------------
@@ -250,7 +250,7 @@ class Interpreter:
             else:
                 sequence = self.visit(target.sequence)
                 index = self.visit(target.index)
-                sequence[index] = self.visit(node.value)
+                _set_item(sequence, index, self.visit(node.value))
             return None
 
         elif isinstance(node, Slice):
@@ -676,6 +676,7 @@ class Interpreter:
                 )
             for parameter, expected in function.parameter_types.items():
                 self.check_function_type(function, parameter, expected, self.runtime.get(parameter))
+                self.runtime.variables.bind_annotation(parameter, expected, self.resolve_annotation)
             try:
                 self.visit_block(function.body)
             except _ReturnFromFunction as returned:
@@ -741,6 +742,7 @@ class Interpreter:
                     scope.set(name, self.visit(default))
             for name, expected in function.parameter_types.items():
                 self.check_function_type(function, name, expected, scope.get(name))
+                scope.variables.bind_annotation(name, expected, self.resolve_annotation)
             try:
                 yield from self.generator_block(function.body)
             except _ReturnFromFunction:

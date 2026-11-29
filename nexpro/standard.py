@@ -11,6 +11,8 @@ import sys
 from collections import deque
 from contextvars import ContextVar
 from io import StringIO
+from weakref import WeakValueDictionary
+from threading import RLock
 from calendar import monthrange
 from datetime import date, datetime, time, timedelta, timezone
 from functools import cmp_to_key
@@ -222,6 +224,69 @@ def _method_identity(signature, resolve):
     return tuple((name, _type_identity(annotation, resolve)) for name, annotation in parameters), _type_identity(result, resolve)
 
 
+_COLLECTION_OWNERS = WeakValueDictionary()
+_COLLECTION_LOCK = RLock()
+
+
+def _structural_collection(annotation):
+    if isinstance(annotation, str):
+        return False
+    kind, arguments, _ = annotation
+    return kind in ("list", "dictionary") or (kind == "union" and any(map(_structural_collection, arguments)))
+
+
+def _watch_collections(owner, annotation):
+    if _structural_collection(annotation):
+        with _COLLECTION_LOCK:
+            _COLLECTION_OWNERS[id(owner)] = owner
+
+
+def _contains_collection(value, target, annotation):
+    if value is target:
+        return _structural_collection(annotation)
+    if not _structural_collection(annotation):
+        return False
+    kind, arguments, _ = annotation
+    if kind == "union":
+        return any(_contains_collection(value, target, part) for part in arguments)
+    if kind == "list" and isinstance(value, list):
+        return any(_contains_collection(item, target, arguments[0]) for item in value)
+    if kind == "dictionary" and type(value) is dict:
+        return any(_contains_collection(item, target, arguments[1]) for item in value.values())
+    return False
+
+
+def _change_collection(container, operation, *args):
+    validators = []
+    with _COLLECTION_LOCK:
+        owners = list(_COLLECTION_OWNERS.values())
+    for owner in owners:
+        validators.extend(owner.collection_validators(container))
+    if not validators:
+        return operation(container, *args)
+    candidate = container.copy()
+    operation(candidate, *args)
+    updates = [validate((container, candidate)) for validate in validators]
+    result = operation(container, *args)
+    for update in updates:
+        if update is not None:
+            update()
+    return result
+
+
+def _set_item(container, index, value):
+    if type(container) in (list, dict):
+        if isinstance(container, list) and isinstance(index, slice):
+            value = list(value)
+        _change_collection(container, operator.setitem, index, value)
+    else:
+        container[index] = value
+
+
+def _list_append(items, value):
+    return _change_collection(_as_list(items), list.append, value)
+
+
 class _TypedScope(dict):
     def __init__(self, values=()):
         super().__init__(values)
@@ -240,18 +305,31 @@ class _TypedScope(dict):
             if previous != annotation:
                 raise _CodedError("variable_type", f"Variable '{name}' already has an annotation.")
         self.validate(name, value, annotation, resolve)
-        self.annotations[name] = annotation, resolve
+        self.bind_annotation(name, annotation, resolve)
         if constant:
             self.constants.add(name)
         super().__setitem__(name, value)
 
-    def validate(self, name, value, annotation, resolve):
+    def bind_annotation(self, name, annotation, resolve):
+        self.annotations[name] = annotation, resolve
+        _watch_collections(self, annotation)
+
+    def collection_validators(self, target):
+        for name, (annotation, resolve) in self.annotations.items():
+            if name in self and _contains_collection(self[name], target, annotation):
+                yield lambda mutation, name=name, annotation=annotation, resolve=resolve: self.validate(
+                    name, self[name], annotation, resolve, mutation=mutation,
+                )
+
+    def validate(self, name, value, annotation, resolve, mutation=None):
         trial = dict(self.type_arguments)
-        failure = _annotation_failure(annotation, value, resolve, name, trial)
+        failure = _annotation_failure(annotation, value, resolve, name, trial, mutation)
         if failure:
             expected, actual, path = failure
             raise _CodedError("variable_type", f"Variable '{path}' expects {expected}, got {actual}",
                               {"variable": name, "path": path, "expected": expected, "actual": actual})
+        if mutation is not None:
+            return lambda: self.type_arguments.update(trial)
         self.type_arguments.update(trial)
 
     def __setitem__(self, name, value):
@@ -273,6 +351,8 @@ class _TypedScope(dict):
         self.annotations.clear()
         self.constants.clear()
         self.type_arguments.clear()
+        with _COLLECTION_LOCK:
+            _COLLECTION_OWNERS.pop(id(self), None)
 
 
 class _Interface:
@@ -594,12 +674,19 @@ class _Record(dict):
         if self.rules is not None:
             self.rules(values)
         super().__init__(values)
+        for annotation in field_types.values():
+            _watch_collections(self, annotation)
 
-    def validate(self, field, value):
+    def collection_validators(self, target):
+        for field, annotation in self.field_types.items():
+            if _contains_collection(self[field], target, annotation):
+                yield lambda mutation, field=field: self.validate(field, self[field], mutation)
+
+    def validate(self, field, value, mutation=None):
         expected = self.field_types.get(field)
         if expected is None:
             return
-        failure = _annotation_failure(expected, value, self.nested_types[field].__getitem__, field)
+        failure = _annotation_failure(expected, value, self.nested_types[field].__getitem__, field, mutation=mutation)
         if failure:
             self._type_error(field, *failure)
 
@@ -652,7 +739,9 @@ def _annotation_names(annotation):
             yield from _annotation_names(argument)
 
 
-def _annotation_failure(annotation, value, resolve, path, bindings=None):
+def _annotation_failure(annotation, value, resolve, path, bindings=None, mutation=None):
+    if mutation is not None and value is mutation[0]:
+        value = mutation[1]
     actual = _type_of(value)
     if isinstance(annotation, str):
         base = annotation.removesuffix("?")
@@ -693,21 +782,21 @@ def _annotation_failure(annotation, value, resolve, path, bindings=None):
         if name == "union":
             for option in arguments:
                 trial = None if bindings is None else dict(bindings)
-                if _annotation_failure(option, value, resolve, path, trial) is None:
+                if _annotation_failure(option, value, resolve, path, trial, mutation) is None:
                     if bindings is not None:
                         bindings.update(trial)
                     return None
         elif actual == name:
             if name == "list":
                 for index, item in enumerate(value):
-                    failure = _annotation_failure(arguments[0], item, resolve, f"{path}[{index}]", bindings)
+                    failure = _annotation_failure(arguments[0], item, resolve, f"{path}[{index}]", bindings, mutation)
                     if failure:
                         return failure
             else:
                 for key, item in value.items():
                     entry = f"{path}[{key!r}]"
-                    failure = (_annotation_failure(arguments[0], key, resolve, f"{entry}.key", bindings)
-                               or _annotation_failure(arguments[1], item, resolve, entry, bindings))
+                    failure = (_annotation_failure(arguments[0], key, resolve, f"{entry}.key", bindings, mutation)
+                               or _annotation_failure(arguments[1], item, resolve, entry, bindings, mutation))
                     if failure:
                         return failure
             return None
@@ -1163,7 +1252,7 @@ def _as_list(items):
 def _list_insert(items, index, value):
     if type(index) is not int:
         raise TypeError("A list index must be an integer.")
-    _as_list(items).insert(index, value)
+    _change_collection(_as_list(items), list.insert, index, value)
 
 
 def _list_pop(items, index=-1):

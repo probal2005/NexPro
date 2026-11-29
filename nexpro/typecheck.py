@@ -1,9 +1,11 @@
 """Gradual checking of annotated NexPro code, using the resolved module graph."""
 
 from dataclasses import dataclass, field
+from inspect import signature
 
 from nexpro import ast
 from nexpro.errors import SourceError
+from nexpro.libraries import MODULES
 from nexpro.standard import RECORD_FIELD_TYPES
 
 
@@ -219,10 +221,11 @@ class Checker:
 
     def report(self, message, node=None):
         filename, line = (getattr(node, "location", None) or self.location)
-        key = filename, line, message
+        column = getattr(node, "column", 1)
+        key = filename, line, column, message
         if key not in self.locations:
             self.locations.add(key)
-            self.errors.append(TypeDiagnostic(message, line, 1, filename))
+            self.errors.append(TypeDiagnostic(message, line, column, filename))
 
     def annotation(self, value, module=None):
         if module is None:
@@ -367,6 +370,34 @@ class Checker:
             for (key, kind), (supplied, received) in zip(expected, actual)
         )
 
+    def check_writes(self, names, flow, node):
+        for name in names:
+            if name in flow.constants:
+                self.report(f"Constant '{name}' cannot be reassigned", node)
+
+    def standard_call(self, source, node):
+        function = MODULES.get(source, {}).get(node.name)
+        if function is None:
+            self.report(f"Module '{node.namespace}' does not export '{node.name}'", node)
+            return
+        if node.named_arguments:
+            self.report(f"Built-in function '{node.name}' accepts only positional arguments", node)
+            return
+        if any(isinstance(item, ast.Spread) for item in node.arguments):
+            return
+        if source == "std/record" and node.name == "from_dict":
+            if len(node.arguments) != 2:
+                self.report("Call to 'from_dict' expects two arguments", node)
+            return
+        try:
+            parameters = signature(function)
+        except (TypeError, ValueError):
+            return
+        try:
+            parameters.bind(*([None] * len(node.arguments)))
+        except TypeError as error:
+            self.report(f"Invalid call to '{node.name}': {error}", node)
+
     def statement(self, node, flow):
         if isinstance(node, ast.Let):
             expected = self.annotation(node.annotation)
@@ -430,6 +461,7 @@ class Checker:
         elif isinstance(node, ast.For):
             source = self.expression(node.iterable, flow)
             branch = flow.fork()
+            self.check_writes((node.name,) if isinstance(node.name, str) else node.name, flow, node)
             if isinstance(node.name, str):
                 kind = self.index_type(source, key=True) if isinstance(source, tuple) and source[0] == "dictionary" else self.index_type(source)
                 self.require(kind, flow.declared.get(node.name), f"Loop variable '{node.name}'", node)
@@ -449,6 +481,7 @@ class Checker:
             if self.block(node.body, body):
                 paths.append(body)
             for _, name, structured, statements in node.handlers:
+                self.check_writes((name,), flow, node)
                 branch = flow.fork()
                 branch.values[name] = "dictionary" if structured else "string"
                 if self.block(statements, branch):
@@ -458,6 +491,7 @@ class Checker:
                 alive = self.block(node.cleanup, flow) and alive
             return alive
         elif isinstance(node, ast.Destructure):
+            self.check_writes(node.names, flow, node)
             self.expression(node.value, flow)
             for name in node.names:
                 flow.values[name] = flow.declared.get(name)
@@ -522,6 +556,7 @@ class Checker:
                     if kind not in pending:
                         variants[kind].clear()
                 if binding is not None:
+                    self.check_writes((binding,), flow, node)
                     self.require(narrowed, flow.declared.get(binding), f"Match variable '{binding}'", node)
                     branch.values[binding] = narrowed
                 if isinstance(node.subject, ast.Variable):
@@ -618,6 +653,7 @@ class Checker:
                 elif declaration is None and source.exports is not None:
                     self.report(f"Module '{node.namespace}' does not export '{node.name}'", node)
             elif isinstance(source, str):
+                self.standard_call(source, node)
                 result = _STANDARD_RETURNS.get(source, {}).get(node.name)
                 if source == "std/array":
                     size = {"new": 1, "matrix": 3}.get(node.name)
@@ -666,6 +702,15 @@ class Checker:
         ]
         named = [(key, self.expression(value, flow)) for key, value in node.named_arguments]
         if sig is None:
+            collection_api = (node.namespace is None and node.name == "append" and
+                              node.name not in self.module.declarations and node.name not in flow.values)
+            collection_api = collection_api or (node.namespace is not None and
+                self.module.aliases.get(node.namespace) == "std/list" and node.name == "insert")
+            if collection_api and len(node.arguments) == (2 if node.name == "append" else 3):
+                item = node.arguments[0]
+                if isinstance(item, ast.Variable):
+                    declared = flow.declared.get(item.name)
+                    self.require(arguments[-1], self.index_type(declared), "Collection item", node)
             return result
         module, names, annotations, returns, defaults, variadic, keyword_rest, _ = sig
         if any(isinstance(item, ast.Spread) for item in node.arguments) or any(key is None for key, _ in named):

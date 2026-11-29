@@ -39,19 +39,25 @@ def _sources(root):
     return files
 
 
-def _digest(root):
-    files = [root / MANIFEST, *_sources(root)]
-    hashes = [(path.relative_to(root).as_posix(), hashlib.sha256(path.read_bytes()).hexdigest()) for path in files]
+def _digest(root, line_endings="lf"):
+    hashes = []
+    for path in [root / MANIFEST, *_sources(root)]:
+        data = path.read_bytes()
+        if line_endings != "raw":
+            data = data.replace(b"\r\n", b"\n")
+            if line_endings == "crlf":
+                data = data.replace(b"\n", b"\r\n")
+        hashes.append((path.relative_to(root).as_posix(), hashlib.sha256(data).hexdigest()))
     return hashlib.sha256(_json_bytes(hashes)).hexdigest()
 
 
-def lock_document(project, graph):
+def lock_document(project, graph, *, format_version=2, line_endings="lf"):
     packages = {
         scope: {"path": Path(os.path.relpath(root, project.root)).as_posix(),
-                "version": graph.versions[scope], "sha256": _digest(root)}
+                "version": graph.versions[scope], "sha256": _digest(root, line_endings)}
         for scope, root in graph.roots.items() if scope
     }
-    return {"format": 1, "imports": graph.imports, "packages": packages}
+    return {"format": format_version, "imports": graph.imports, "packages": packages}
 
 
 def check_lock(project, graph):
@@ -62,8 +68,13 @@ def check_lock(project, graph):
         current = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         raise NexProError(f"Invalid {LOCK}; run nexpro lock after reviewing dependencies.") from error
-    if current != lock_document(project, graph):
-        raise NexProError(f"Dependency lock is stale: {path}. Review changes and run nexpro lock.")
+    if current == lock_document(project, graph):
+        return
+    if isinstance(current, dict) and current.get("format") == 1:
+        if any(current == lock_document(project, graph, format_version=1, line_endings=ending)
+               for ending in ("raw", "lf", "crlf")):
+            return
+    raise NexProError(f"Dependency lock is stale: {path}. Review changes and run nexpro lock.")
 
 
 def write_lock(project):
