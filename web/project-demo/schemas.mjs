@@ -7,6 +7,35 @@ const list = (label, itemName, item) => ({ type: 'list', label, itemName, item }
 const rows = (label, itemName, fields) => list(label, itemName, object(fields));
 
 export const schemas = {
+  'savings-goal': object({
+    target: text('Savings target'), starting: text('Starting balance'), monthly: text('Monthly deposit'),
+  }),
+  'recipe-scaling': object({
+    base_servings: number('Original servings', '1', 1), target_servings: number('Target servings', '1', 1),
+    ingredients: rows('Ingredients', 'Ingredient', {
+      name: text('Ingredient name'), unit: text('Unit'), quantity_milli: number('Quantity (thousandths of the unit)', '1'),
+    }),
+  }),
+  'transit-fare-cap': object({
+    daily_cap_cents: number('Daily cap (cents)', '1'), weekly_cap_cents: number('Weekly cap (cents)', '1'),
+    journeys: rows('Journeys', 'Journey', { date: text('Travel date (YYYY-MM-DD)'), fare_cents: number('Fare (cents)', '1') }),
+  }),
+  'attendance-risk': object({
+    held: number('Classes held', '1'), attended: number('Classes attended', '1'),
+    target_percent: number('Target attendance (%)', '1', 75),
+  }),
+  'solar-bill-credit': object({
+    use_kwh: number('Monthly consumption (kWh)', '1'), generated_kwh: number('Solar generation (kWh)', '1'),
+    import_rate_cents: number('Import rate (cents per kWh)', '1'), export_rate_cents: number('Credit rate (cents per kWh)', '1'),
+    fixed_cents: number('Fixed charge (cents)', '1'),
+  }),
+  'event-venue-budget': object({
+    guests: number('Guest count', '1', 1), contingency_basis_points: number('Contingency (basis points)', '1'),
+    venues: rows('Venues', 'Venue', {
+      name: text('Venue name'), capacity: number('Capacity', '1'), fixed_cents: number('Fixed cost (cents)', '1'),
+      catering_cents_per_guest: number('Catering per guest (cents)', '1'),
+    }),
+  }),
   'purchase-price-audit': object({
     orders: multiline('Purchase orders CSV'), bills: multiline('Billed prices CSV'),
   }),

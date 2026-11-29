@@ -1,0 +1,13 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.plan({"daily_cap_cents":500,"weekly_cap_cents":900,"journeys":[{"date":"2024-05-07","fare_cents":550},{"date":"2024-05-06","fare_cents":300},{"date":"2024-05-06","fare_cents":300},{"date":"2024-05-13","fare_cents":300}]})) == json.stringify(json.parse('{"days":[{"date":"2024-05-06","week_start":"2024-05-06","uncapped_cents":600,"charged_cents":500},{"date":"2024-05-07","week_start":"2024-05-06","uncapped_cents":550,"charged_cents":400},{"date":"2024-05-13","week_start":"2024-05-13","uncapped_cents":300,"charged_cents":300}],"total_cents":1200}'))
+assert rules.plan({"daily_cap_cents":500,"weekly_cap_cents":0,"journeys":[{"date":"2024-05-05","fare_cents":300}]})["total_cents"] == 0
+caught = false
+try
+    rules.plan({"daily_cap_cents":-1,"weekly_cap_cents":900,"journeys":[]})
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

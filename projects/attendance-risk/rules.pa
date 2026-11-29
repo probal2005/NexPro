@@ -1,0 +1,27 @@
+export plan
+
+record Attendance(held: integer, attended: integer, target_percent: integer)
+
+function plan(data: dictionary) -> dictionary
+    entry = Attendance(data["held"], data["attended"], data["target_percent"])
+    held = entry.held
+    attended = entry.attended
+    target = entry.target_percent
+    if held < 0 or attended < 0 or attended > held or target < 0 or target > 100
+        throw "invalid_input", "Attendance must be within the held classes and the target within 0–100."
+    end
+    rate = null
+    if held > 0
+        rate = (20000 * attended + held) // (2 * held)
+    end
+    gap = target * held - 100 * attended
+    extra = 0
+    if held == 0 and target > 0
+        extra = 1
+    elif gap > 0 and target == 100
+        extra = null
+    elif gap > 0
+        extra = (gap + 99 - target) // (100 - target)
+    end
+    return {"rate_basis_points": rate, "classes_needed": extra, "meets_target": held > 0 and gap <= 0}
+end

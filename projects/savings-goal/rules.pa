@@ -1,0 +1,28 @@
+import "std/decimal" as money
+export plan
+
+record Goal(target: string, starting: string, monthly: string)
+
+function plan(data: dictionary) -> dictionary
+    goal = Goal(data["target"], data["starting"], data["monthly"])
+    target = money.parse(goal.target)
+    balance = money.parse(goal.starting)
+    monthly = money.parse(goal.monthly)
+    zero = money.parse("0")
+    if target < zero or balance < zero or monthly < zero
+        throw "invalid_input", "Target, starting balance, and monthly deposit must be nonnegative."
+    end
+    rows = [{"month": 0, "balance": money.format(balance)}]
+    month = 0
+    while balance < target and monthly > zero and month < 1200
+        month = month + 1
+        balance = balance + monthly
+        append(rows, {"month": month, "balance": money.format(balance)})
+    end
+    reached = balance >= target
+    months = null
+    if reached
+        months = month
+    end
+    return {"reached": reached, "months": months, "schedule": rows}
+end

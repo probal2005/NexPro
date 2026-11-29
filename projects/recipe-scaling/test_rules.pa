@@ -1,0 +1,13 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.plan({"base_servings":4,"target_servings":6,"ingredients":[{"name":"Flour","unit":"g","quantity_milli":200000},{"name":" flour ","unit":"G","quantity_milli":50000},{"name":"Milk","unit":"ml","quantity_milli":120000}]})) == json.stringify(json.parse('{"servings":6,"grocery_list":[{"name":"flour","unit":"g","quantity_milli":375000},{"name":"milk","unit":"ml","quantity_milli":180000}]}'))
+assert rules.plan({"base_servings":2,"target_servings":1,"ingredients":[{"name":"salt","unit":"g","quantity_milli":1}]})["grocery_list"][0]["quantity_milli"] == 1
+caught = false
+try
+    rules.plan({"base_servings":0,"target_servings":6,"ingredients":[]})
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

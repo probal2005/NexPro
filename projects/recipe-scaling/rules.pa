@@ -1,0 +1,29 @@
+export plan
+
+record Ingredient(name: string, unit: string, quantity_milli: integer)
+record Recipe(base_servings: integer, target_servings: integer, ingredients: list)
+
+function plan(data: dictionary) -> dictionary
+    recipe = Recipe(data["base_servings"], data["target_servings"], data["ingredients"])
+    if recipe.base_servings < 1 or recipe.target_servings < 1
+        throw "invalid_input", "Both serving counts must be positive."
+    end
+    grouped = {}
+    for item in recipe.ingredients
+        ingredient = Ingredient(item["name"], item["unit"], item["quantity_milli"])
+        name = lower(trim(ingredient.name))
+        unit = lower(trim(ingredient.unit))
+        if name == "" or unit == "" or ingredient.quantity_milli < 0
+            throw "invalid_input", "Each ingredient needs a name, unit, and nonnegative quantity."
+        end
+        key = (name, unit)
+        grouped[key] = get(grouped, key, 0) + ingredient.quantity_milli
+    end
+    rows = []
+    for key in keys(grouped)
+        numerator = grouped[key] * recipe.target_servings
+        scaled = (2 * numerator + recipe.base_servings) // (2 * recipe.base_servings)
+        append(rows, {"name": key[0], "unit": key[1], "quantity_milli": scaled})
+    end
+    return {"servings": recipe.target_servings, "grocery_list": rows}
+end

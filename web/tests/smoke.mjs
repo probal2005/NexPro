@@ -168,6 +168,25 @@ try {
   await page.goto(new URL('examples/advanced-runtime/tracker.html', base).href);
   assert.equal(await page.locator('tbody tr').count(), 8);
   await page.getByText('103,802,702', { exact: true }).waitFor();
+  for (const [slug, key, value] of [
+    ['savings-goal', 'months', 3], ['recipe-scaling', 'servings', 6],
+    ['transit-fare-cap', 'total_cents', 1200], ['attendance-risk', 'classes_needed', 4],
+    ['solar-bill-credit', 'bill_cents', 400], ['event-venue-budget', 'cheapest', 'Studio'],
+  ]) {
+    await page.goto(new URL(`projects/${slug}/`, base).href);
+    await page.getByText('Result updated.', { exact: true }).waitFor();
+    assert.deepEqual(JSON.parse(await page.locator('#raw-result').textContent())[key], value, slug);
+  }
+  await page.goto(new URL('projects/savings-goal/', base).href);
+  await page.getByText('Result updated.', { exact: true }).waitFor();
+  await page.getByLabel('Monthly deposit').fill('-1');
+  await page.getByRole('button', { name: 'Run project' }).click();
+  await page.getByText('The project could not run with these inputs.', { exact: true }).waitFor();
+  assert.match(await page.locator('#summary').textContent(), /nonnegative/);
+  await page.getByLabel('Monthly deposit').fill('200');
+  await page.getByRole('button', { name: 'Run project' }).click();
+  await page.getByText('Result updated.', { exact: true }).waitFor();
+  assert.equal(JSON.parse(await page.locator('#raw-result').textContent()).months, 2);
   assert.deepEqual(external, []);
   console.log('Browser smoke passed: imported form, exact integers, mobile report, CSV download, project diagnostics, test failures, sharing, and two-file CSV validation.');
 } finally {

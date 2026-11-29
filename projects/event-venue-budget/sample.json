@@ -1,0 +1,1 @@
+{"guests":40,"contingency_basis_points":1000,"venues":[{"name":"Atrium","capacity":60,"fixed_cents":30000,"catering_cents_per_guest":2000},{"name":"Studio","capacity":45,"fixed_cents":15000,"catering_cents_per_guest":1800},{"name":"Loft","capacity":35,"fixed_cents":10000,"catering_cents_per_guest":1200}]}

@@ -1,0 +1,34 @@
+import "std/list" as lists
+export plan
+
+record Venue(name: string, capacity: integer, fixed_cents: integer, catering_cents_per_guest: integer)
+record Event(guests: integer, contingency_basis_points: integer, venues: list)
+
+function plan(data: dictionary) -> dictionary
+    event = Event(data["guests"], data["contingency_basis_points"], data["venues"])
+    if event.guests < 1 or event.contingency_basis_points < 0 or event.contingency_basis_points > 10000
+        throw "invalid_input", "Guest count must be positive and contingency between 0 and 10000 basis points."
+    end
+    eligible = []
+    excluded = []
+    for row in event.venues
+        venue = Venue(row["name"], row["capacity"], row["fixed_cents"], row["catering_cents_per_guest"])
+        name = trim(venue.name)
+        if name == "" or min([venue.capacity, venue.fixed_cents, venue.catering_cents_per_guest]) < 0
+            throw "invalid_input", "Each venue needs a name and nonnegative capacity and costs."
+        end
+        if venue.capacity < event.guests
+            append(excluded, {"name": name, "missing_seats": event.guests - venue.capacity})
+        else
+            base = venue.fixed_cents + event.guests * venue.catering_cents_per_guest
+            extra = (base * event.contingency_basis_points + 5000) // 10000
+            append(eligible, {"name": name, "base_cents": base, "contingency_cents": extra, "total_cents": base + extra})
+        end
+    end
+    ranked = lists.sort_by(eligible, |entry| entry["total_cents"])
+    cheapest = null
+    if len(ranked) > 0
+        cheapest = ranked[0]["name"]
+    end
+    return {"cheapest": cheapest, "eligible": ranked, "excluded": excluded}
+end

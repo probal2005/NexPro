@@ -65,3 +65,15 @@ Follow the [advanced project lab](../learn%20nexpro/advanced-project-lab.md) for
 | [Critical Path Scheduler](critical-path/) | Calculates earliest task starts, total duration, and a critical path from task dependencies. | [Open](https://nexpro-playground.vercel.app/projects/critical-path/) |
 | [Ledger Reconciliation](reconciliation/) | Compares a ledger and bank statement by reference, then reports unmatched entries and balance differences. | [Open](https://nexpro-playground.vercel.app/projects/reconciliation/) |
 | [Booking Revenue Optimizer](booking-optimizer/) | Finds the highest-value set of non-overlapping bookings for one resource. | [Open](https://nexpro-playground.vercel.app/projects/booking-optimizer/) |
+
+
+## Everyday calculators and planners
+
+| Project | What it does | Live form |
+| --- | --- | --- |
+| [Savings Goal Planner](savings-goal/) | Forecasts monthly balances and the time to reach a savings goal. | [Open](https://nexpro-playground.vercel.app/projects/savings-goal/) |
+| [Recipe Scaling & Grocery List](recipe-scaling/) | Scales servings and combines ingredients sold in the same unit. | [Open](https://nexpro-playground.vercel.app/projects/recipe-scaling/) |
+| [Transit Fare Cap Calculator](transit-fare-cap/) | Applies daily and weekly caps to a trip history. | [Open](https://nexpro-playground.vercel.app/projects/transit-fare-cap/) |
+| [Class Attendance Risk Checker](attendance-risk/) | Finds how many future classes are needed to meet a target. | [Open](https://nexpro-playground.vercel.app/projects/attendance-risk/) |
+| [Solar Bill Credit Estimator](solar-bill-credit/) | Estimates monthly solar credits and the amount owed. | [Open](https://nexpro-playground.vercel.app/projects/solar-bill-credit/) |
+| [Event Venue Budget Planner](event-venue-budget/) | Ranks venues by total cost and excludes undersized venues. | [Open](https://nexpro-playground.vercel.app/projects/event-venue-budget/) |

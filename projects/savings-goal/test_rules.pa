@@ -1,0 +1,13 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.plan({"target":"500.00","starting":"125.00","monthly":"150.00"})) == json.stringify(json.parse('{"reached":true,"months":3,"schedule":[{"month":0,"balance":"125.00"},{"month":1,"balance":"275.00"},{"month":2,"balance":"425.00"},{"month":3,"balance":"575.00"}]}'))
+assert rules.plan({"target":"1","starting":"0","monthly":"0"})["months"] == null
+caught = false
+try
+    rules.plan({"target":"500","starting":"0","monthly":"-1"})
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

@@ -1,0 +1,13 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.plan({"use_kwh":400,"generated_kwh":500,"import_rate_cents":24,"export_rate_cents":8,"fixed_cents":1200})) == json.stringify(json.parse('{"imported_kwh":0,"exported_kwh":100,"charge_cents":1200,"credit_cents":800,"bill_cents":400,"unused_credit_cents":0}'))
+assert rules.plan({"use_kwh":0,"generated_kwh":5,"import_rate_cents":24,"export_rate_cents":8,"fixed_cents":0})["unused_credit_cents"] == 40
+caught = false
+try
+    rules.plan({"use_kwh":-1,"generated_kwh":5,"import_rate_cents":24,"export_rate_cents":8,"fixed_cents":1200})
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

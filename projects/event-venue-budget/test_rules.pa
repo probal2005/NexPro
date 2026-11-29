@@ -1,0 +1,13 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.plan({"guests":40,"contingency_basis_points":1000,"venues":[{"name":"Atrium","capacity":60,"fixed_cents":30000,"catering_cents_per_guest":2000},{"name":"Studio","capacity":45,"fixed_cents":15000,"catering_cents_per_guest":1800},{"name":"Loft","capacity":35,"fixed_cents":10000,"catering_cents_per_guest":1200}]})) == json.stringify(json.parse('{"cheapest":"Studio","eligible":[{"name":"Studio","base_cents":87000,"contingency_cents":8700,"total_cents":95700},{"name":"Atrium","base_cents":110000,"contingency_cents":11000,"total_cents":121000}],"excluded":[{"name":"Loft","missing_seats":5}]}'))
+assert rules.plan({"guests":40,"contingency_basis_points":1000,"venues":[]})["cheapest"] == null
+caught = false
+try
+    rules.plan({"guests":40,"contingency_basis_points":11000,"venues":[]})
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

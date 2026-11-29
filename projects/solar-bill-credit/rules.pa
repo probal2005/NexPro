@@ -1,0 +1,16 @@
+export plan
+
+record Solar(use_kwh: integer, generated_kwh: integer, import_rate_cents: integer, export_rate_cents: integer, fixed_cents: integer)
+
+function plan(data: dictionary) -> dictionary
+    solar = Solar(data["use_kwh"], data["generated_kwh"], data["import_rate_cents"], data["export_rate_cents"], data["fixed_cents"])
+    if min([solar.use_kwh, solar.generated_kwh, solar.import_rate_cents, solar.export_rate_cents, solar.fixed_cents]) < 0
+        throw "invalid_input", "Energy, rates, and fixed charges must be nonnegative."
+    end
+    imported = max([0, solar.use_kwh - solar.generated_kwh])
+    exported = max([0, solar.generated_kwh - solar.use_kwh])
+    charge = imported * solar.import_rate_cents + solar.fixed_cents
+    credit = exported * solar.export_rate_cents
+    return {"imported_kwh": imported, "exported_kwh": exported, "charge_cents": charge, "credit_cents": credit,
+        "bill_cents": max([0, charge - credit]), "unused_credit_cents": max([0, credit - charge])}
+end

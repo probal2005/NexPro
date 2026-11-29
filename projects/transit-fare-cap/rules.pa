@@ -1,0 +1,34 @@
+import "std/date" as dates
+export plan
+
+record Journey(date: string, fare_cents: integer)
+record Transit(daily_cap_cents: integer, weekly_cap_cents: integer, journeys: list)
+
+function plan(data: dictionary) -> dictionary
+    transit = Transit(data["daily_cap_cents"], data["weekly_cap_cents"], data["journeys"])
+    if transit.daily_cap_cents < 0 or transit.weekly_cap_cents < 0
+        throw "invalid_input", "Fare caps must be nonnegative."
+    end
+    fares = {}
+    for item in transit.journeys
+        trip = Journey(item["date"], item["fare_cents"])
+        day = dates.parse(trip.date)
+        if trip.fare_cents < 0
+            throw "invalid_input", "A journey fare must be nonnegative."
+        end
+        fares[day] = get(fares, day, 0) + trip.fare_cents
+    end
+    epoch = dates.parse("1970-01-05")
+    weeks = {}
+    rows = []
+    total = 0
+    for day in sorted(keys(fares))
+        monday = dates.add_days(day, -(dates.days_between(epoch, day) % 7))
+        previous = get(weeks, monday, 0)
+        charged = min([fares[day], transit.daily_cap_cents, transit.weekly_cap_cents - previous])
+        weeks[monday] = previous + charged
+        total = total + charged
+        append(rows, {"date": f"{day}", "week_start": f"{monday}", "uncapped_cents": fares[day], "charged_cents": charged})
+    end
+    return {"days": rows, "total_cents": total}
+end
