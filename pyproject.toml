@@ -49,3 +49,6 @@ packages = ["nexpro"]
 
 [tool.setuptools.package-data]
 nexpro = ["browser-runtime.js"]
+
+[tool.uv]
+package = true

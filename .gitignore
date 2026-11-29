@@ -6,3 +6,4 @@ build/
 *.egg-info/
 .vscode/
 node_modules/
+*.py[cod]
