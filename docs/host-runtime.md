@@ -46,7 +46,7 @@ Install the appropriate extra in the same Python environment used to run
 NexPro or generated Python:
 
 ```sh
-python -m pip install './nexpro-7.0.0-py3-none-any.whl[mysql]'
+python -m pip install './nexpro-7.0.1-py3-none-any.whl[mysql]'
 ```
 
 From a source checkout, use `python -m pip install '.[mysql]'` or

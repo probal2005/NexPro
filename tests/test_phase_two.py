@@ -144,7 +144,12 @@ def serving(command, root):
     reader = threading.Thread(target=lambda: lines.put(process.stdout.readline()), daemon=True)
     reader.start()
     try:
-        message = lines.get(timeout=20).strip()
+        try:
+            message = lines.get(timeout=20).strip()
+        except queue.Empty:
+            process.terminate()
+            _, errors = process.communicate(timeout=10)
+            raise AssertionError(f"Stock API did not announce its loopback port. {errors}") from None
         assert message.startswith("NexPro HTTP listening on "), message or process.stderr.read()
         yield message.rsplit(" ", 1)[-1]
     finally:

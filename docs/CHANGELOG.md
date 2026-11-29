@@ -4,6 +4,10 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v7.0.1
+
+- Start the loopback server without a hostname lookup.
+
 ## v7.0.0
 
 - Completed the 6.9–7.0 roadmap in one language release.

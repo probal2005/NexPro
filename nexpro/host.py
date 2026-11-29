@@ -453,10 +453,17 @@ def _http_serve(app, port=8000):
     import json
     import sys
     from http.server import BaseHTTPRequestHandler, HTTPServer
+    from socketserver import TCPServer
     from urllib.parse import parse_qs
 
     if not isinstance(app, _WebApp) or type(port) is not int or not 0 <= port <= 65535:
         raise ValueError("Expected a web app and a port from 0 to 65535.")
+
+    class LoopbackServer(HTTPServer):
+        def server_bind(self):
+            TCPServer.server_bind(self)
+            # HTTPServer's default bind performs a hostname lookup.
+            self.server_name, self.server_port = self.server_address
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
@@ -541,7 +548,7 @@ def _http_serve(app, port=8000):
         do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = handle_nexpro
 
     try:
-        with HTTPServer(("127.0.0.1", port), Handler) as server:
+        with LoopbackServer(("127.0.0.1", port), Handler) as server:
             print(f"NexPro HTTP listening on http://127.0.0.1:{server.server_port}", flush=True)
             try:
                 server.serve_forever()
