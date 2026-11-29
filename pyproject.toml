@@ -38,14 +38,30 @@ Playground = "https://nexpro-playground.vercel.app/"
 nexpro = "nexpro.cli:main"
 
 [build-system]
-requires = ["setuptools>=77"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
-[tool.setuptools.dynamic]
-version = {attr = "nexpro.__version__.VERSION"}
+[tool.hatch.version]
+path = "nexpro/__version__.py"
+pattern = 'VERSION\s*=\s*"(?P<version>[^"]+)"'
 
-[tool.setuptools]
+[tool.hatch.build.targets.wheel]
 packages = ["nexpro"]
 
-[tool.setuptools.package-data]
-nexpro = ["browser-runtime.js"]
+[tool.hatch.build.targets.sdist]
+include = [
+    "/nexpro",
+    "/tests",
+    "/LICENSE",
+    "/README.md",
+    "/pyproject.toml",
+    "/setup.cfg",
+]
+
+[tool.uv]
+package = true
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
