@@ -1,0 +1,6 @@
+import "std/matplotlib" as charts
+import "std/statsmodels" as stats
+import "std/math" as math
+fit = stats.ols([[1], [2], [3], [4]], [10, 12, 14, 16])
+say math.round(fit["coefficients"][0], 2)
+say charts.line(["Week 1", "Week 2", "Week 3", "Week 4"], [10, 12, 14, 16], "trend.png", "Weekly demand")

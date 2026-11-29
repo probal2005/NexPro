@@ -4,6 +4,14 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v8.0.0
+
+- Completed the 7.1–8.0 scientific Python roadmap with optional local adapters.
+- Added numeric arrays, dataframes, PNG charts, and ordinary least-squares summaries.
+- Added scikit-learn, XGBoost, and LightGBM training, scoring, and prediction.
+- Added optional TensorFlow/Keras and PyTorch CPU dense regression.
+- Added five Learn NexPro lessons and a reproducible demand forecast example.
+
 ## v7.0.1
 
 - Start the loopback server without a hostname lookup.

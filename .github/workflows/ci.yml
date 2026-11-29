@@ -42,3 +42,17 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npm run test:browser
+
+  scientific-adapters:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest '.[science,ml,boost]'
+      - run: python -c 'import numpy, pandas, matplotlib, seaborn, statsmodels.api, sklearn, xgboost, lightgbm'
+      - run: python -m pytest -q tests/test_phase_three.py -k 'not cpu_dense_regression'

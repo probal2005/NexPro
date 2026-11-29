@@ -43,6 +43,7 @@ lexer, grammar, and abstract syntax tree.
 | **6.0** | Added exact decimals, calendar dates, dictionary comprehensions, destructuring, interpolation, pattern matching, type aliases, and table joins. A supplier reconciliation program demonstrates the new features together. | [6.0.0](https://github.com/probal2005/NexPro/releases/tag/v6.0.0) |
 | **6.8** | Delivered the 6.1–6.8 roadmap with variadic and nested functions, decorators, specialized collections, generators, classes, interfaces, and typed exception handling. | [6.8.0](https://github.com/probal2005/NexPro/releases/tag/v6.8.0) |
 | **7.0** | Added local file operations, package locks and publishing, SQLite and optional server adapters, escaped templates, and an HTTP router. The Stock API demonstrates the complete workflow. | [7.0.0](https://github.com/probal2005/NexPro/releases/tag/v7.0.0) |
+| **8.0** | Added optional scientific Python adapters for arrays, dataframes, charts, statistics, machine learning, and CPU deep learning. The demand forecast demonstrates the workflow. | [8.0.0](https://github.com/probal2005/NexPro/releases/tag/v8.0.0) |
 
 ## Projects and learning
 
@@ -50,7 +51,7 @@ By version 4.9.1, NexPro had **25 repository projects with live demos** and
 **37 English lessons**. The project collection grew from small calculators
 into a multi-warehouse fulfillment planner, a critical path scheduler, and a
 booking optimizer. Learn NexPro follows a similar progression from a first
-program to publishing a validated invoice tool. The NexPro 6.0 collection grew to **35 repository projects** and **51 English lessons**, including a supplier reconciliation capstone and ten advanced practice projects. NexPro 6.8 added eight general-purpose programming lessons, bringing the course to 59. NexPro 7.0 added five lessons on local applications, bringing the course to 64.
+program to publishing a validated invoice tool. The NexPro 6.0 collection grew to **35 repository projects** and **51 English lessons**, including a supplier reconciliation capstone and ten advanced practice projects. NexPro 6.8 added eight general-purpose programming lessons, bringing the course to 59. NexPro 7.0 added five lessons on local applications, bringing the course to 64. NexPro 8.0 added five scientific interoperability lessons, bringing the course to 69.
 
 [Live projects](https://nexpro-playground.vercel.app/#live-projects) · [Project source](projects/README.md) · [Learn NexPro](learn%20nexpro/README.md)
 

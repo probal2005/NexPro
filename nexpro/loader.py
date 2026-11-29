@@ -3,11 +3,10 @@
 from posixpath import dirname, isabs, join, normpath
 
 from nexpro.ast import Class, ExceptionDeclaration, Export, Function, Interface, Import, Module, Program
-from nexpro.host import HOST_MODULES
+from nexpro.libraries import MODULES
 from nexpro.errors import ImportError, SourceError
 from nexpro.lexer import Lexer
 from nexpro.parser import Parser
-from nexpro.standard import STANDARD_MODULES
 
 
 def package_scope(path):
@@ -72,7 +71,7 @@ def load_program(entry, read_source, filename_for=str, packages=None):
             return error
 
         if module.startswith("std/"):
-            if node.alias is None or (module not in STANDARD_MODULES and module not in HOST_MODULES):
+            if node.alias is None or module not in MODULES:
                 raise diagnostic("Use a known standard module with an alias")
             imported = Module(node.alias, module)
             imported.location = node.location

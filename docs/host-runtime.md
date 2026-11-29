@@ -1,4 +1,4 @@
-# NexPro 7.0 host runtime
+# NexPro host runtime
 
 Use these modules from trusted NexPro programs running locally. The CLI and
 generated Python accept the same two grants:
@@ -46,7 +46,7 @@ Install the appropriate extra in the same Python environment used to run
 NexPro or generated Python:
 
 ```sh
-python -m pip install './nexpro-7.0.1-py3-none-any.whl[mysql]'
+python -m pip install './nexpro-8.0.0-py3-none-any.whl[mysql]'
 ```
 
 From a source checkout, use `python -m pip install '.[mysql]'` or

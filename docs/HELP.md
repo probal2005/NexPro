@@ -1,14 +1,14 @@
-# Install and use NexPro 7.0
+# Install and use NexPro 8.0
 
-Use Python 3.11 or later. Download `nexpro-7.0.1-py3-none-any.whl` from the
-[GitHub release](https://github.com/probal2005/NexPro/releases/tag/v7.0.1)
+Use Python 3.11 or later. Download `nexpro-8.0.0-py3-none-any.whl` from the
+[GitHub release](https://github.com/probal2005/NexPro/releases/tag/v8.0.0)
 and open a terminal in the download directory.
 
 ## macOS and Linux
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install ./nexpro-7.0.1-py3-none-any.whl
+.venv/bin/python -m pip install ./nexpro-8.0.0-py3-none-any.whl
 source .venv/bin/activate
 nexpro version
 ```
@@ -17,11 +17,11 @@ nexpro version
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .\nexpro-7.0.1-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install .\nexpro-8.0.0-py3-none-any.whl
 .\.venv\Scripts\nexpro.exe version
 ```
 
-The version command prints `NexPro 7.0.1`. On Windows, use
+The version command prints `NexPro 8.0.0`. On Windows, use
 `.\.venv\Scripts\nexpro.exe` in place of `nexpro` if the environment is inactive.
 Use `py -3` for Python commands if `python` is unavailable.
 
@@ -44,6 +44,13 @@ Use `py -3` for Python commands if `python` is unavailable.
 To install from a repository checkout, run `python -m pip install .` from its
 root inside your environment. The [tutorial](tutorial.md) starts with a
 Hello World program you can create in any directory. Continue with [Learn NexPro 6.0](../learn%20nexpro/README.md) or try the [advanced project lab](../learn%20nexpro/advanced-project-lab.md).
+
+## Scientific adapters
+
+Follow the [adapter reference](python-interop.md) to install optional Python
+dependencies. Run with `--allow-python` to use them from the CLI or generated
+Python. The [Demand Forecast example](../examples/demand-forecast/README.md)
+shows the complete workflow.
 
 ## Host capabilities
 

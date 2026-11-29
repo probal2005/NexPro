@@ -1,5 +1,12 @@
 # Upgrade NexPro
 
+## Upgrade to NexPro 8.0
+
+Install the [8.0 wheel and VSIX](https://github.com/probal2005/NexPro/releases/tag/v8.0.0).
+Install the extras for the [optional scientific adapters](python-interop.md)
+your program uses. Enable them with `--allow-python` in the CLI or generated
+Python. Chart output uses a separate I/O directory grant.
+
 ## Upgrade to NexPro 7.0
 
 Install the [7.0 wheel and VSIX](https://github.com/probal2005/NexPro/releases/tag/v7.0.0).

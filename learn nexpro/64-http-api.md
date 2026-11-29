@@ -1,6 +1,6 @@
 # 64. HTTP routes and JSON APIs
 
-[Course index](README.md)
+[Course index](README.md) · [Next lesson →](65-numpy-arrays.md)
 
 ## Definition and syntax
 

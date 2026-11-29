@@ -14,8 +14,8 @@ declarations, or use the same program from a terminal or as standalone Python.
 
 ## Learn NexPro
 
-Follow the [64-lesson Learn NexPro 7.0 course](learn%20nexpro/README.md) from
-your first `.pa` program to a supplier reconciliation report. Use the
+Follow the [69-lesson Learn NexPro 8.0 course](learn%20nexpro/README.md) from
+your first `.pa` program to a local API and demand forecast. Use the
 [language inventory](learn%20nexpro/language-inventory.md) as a reference
 and the [advanced project lab](learn%20nexpro/advanced-project-lab.md) for practice.
 
@@ -55,6 +55,12 @@ Build a SQLite-backed form and JSON API entirely in NexPro.
 [Run the Stock API](examples/stock-api/README.md) ·
 [Read the host module reference](docs/host-runtime.md)
 
+## Scientific Python adapters
+
+Build dataframes, train a model, and write a PNG from a NexPro program.
+[Run Demand Forecast](examples/demand-forecast/README.md) ·
+[Install optional adapters](docs/python-interop.md)
+
 ## Supplier reconciliation
 
 Run the supplier reconciliation example with NexPro 6.8 to match supplier CSV rows against a stock
@@ -74,11 +80,11 @@ or attach imported sibling `.pa` files. Select **Stop** to interrupt a running p
 ### Install the CLI
 
 Use Python 3.11 or later. Download the wheel from the
-[7.0.1 release](https://github.com/probal2005/NexPro/releases/tag/v7.0.1),
+[8.0.0 release](https://github.com/probal2005/NexPro/releases/tag/v8.0.0),
 then run these commands from your download directory.
 
 ```sh
-python -m pip install ./nexpro-7.0.1-py3-none-any.whl
+python -m pip install ./nexpro-8.0.0-py3-none-any.whl
 nexpro version
 ```
 

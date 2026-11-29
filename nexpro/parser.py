@@ -1030,6 +1030,7 @@ class Parser:
                     "integer", "float", "boolean", "string", "list", "dictionary", "record",
                     "decimal", "date", "queue", "linked_list", "tuple", "set", "iterator",
                     "heap", "deque", "exception", "object", "class", "interface",
+                    "numeric_array", "dataframe", "model",
                 ):
                     raise ParserError("Type alias name is reserved or already declared", name.line, name.column, self.filename)
                 self.type_aliases[name.value] = self.type_annotation(), name

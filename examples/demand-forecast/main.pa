@@ -1,0 +1,34 @@
+import "std/numpy" as np
+import "std/pandas" as pd
+import "std/matplotlib" as charts
+import "std/statsmodels" as stats
+import "std/sklearn" as ml
+import "std/math" as math
+import "std/json" as json
+
+samples = pd.from_rows([
+    {"week": 1, "units": 10}, {"week": 2, "units": 12},
+    {"week": 3, "units": 14}, {"week": 4, "units": 16},
+    {"week": 5, "units": 18}, {"week": 6, "units": 20}
+])
+rows = pd.rows(samples)
+training = rows[:4]
+holdout = rows[4:]
+features = np.array([[row["week"]] for row in training])
+targets = [row["units"] for row in training]
+test_features = [[row["week"]] for row in holdout]
+test_targets = [row["units"] for row in holdout]
+
+model = ml.fit(features, targets, "regression", 7)
+summary = stats.ols(features, targets)
+assessment = ml.score(model, test_features, test_targets)
+predictions = [math.round(value, 2) for value in ml.predict(model, [[7], [8]])]
+chart = charts.line(["Week 5", "Week 6", "Week 7", "Week 8"],
+                    [test_targets[0], test_targets[1], predictions[0], predictions[1]],
+                    "demand.png", "Demand and forecast")
+
+say json.stringify({
+    "weekly_trend": math.round(summary["coefficients"][0], 2),
+    "holdout_mean_absolute_error": math.round(assessment["mean_absolute_error"], 6),
+    "next_two_weeks": predictions, "chart": chart
+})

@@ -1,0 +1,8 @@
+import "std/pandas" as pd
+table = pd.from_rows([
+    {"region": "North", "units": 3},
+    {"region": "North", "units": 5},
+    {"region": "South", "units": null}
+])
+filled = pd.fill_null(table, "units", 0)
+say pd.rows(pd.group_sum(filled, "region", "units"))

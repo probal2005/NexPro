@@ -1,11 +1,11 @@
 # Learn NexPro
 
-Learn NexPro 7.0 in 64 numbered lessons, from your first program to a
-SQLite-backed API. Start at lesson 01 or jump to the language, data, and API
+Learn NexPro 8.0 in 69 numbered lessons, from your first program to a
+SQLite-backed API and a local demand forecast. Start at lesson 01 or jump to the language, data, and API
 topics that fit your project.
 
 Use the [NexPro Playground](https://nexpro-playground.vercel.app/) to follow along
-in your browser, or install the [NexPro 7.0 CLI](../docs/HELP.md) to run and compile
+in your browser, or install the [NexPro 8.0 CLI](../docs/HELP.md) to run and compile
 the examples locally.
 
 The [language inventory](language-inventory.md) lists built-ins, standard
@@ -109,6 +109,14 @@ Use the [advanced project lab](advanced-project-lab.md) to practice with ten liv
 62. [Package publishing, locking, and database adapters](62-packages-and-adapters.md)
 63. [Reusable HTML templates](63-html-templates.md)
 64. [HTTP routes and JSON APIs](64-http-api.md)
+
+## Scientific Python interoperability
+
+65. [Numeric arrays and NumPy](65-numpy-arrays.md)
+66. [Dataframes and missing data](66-pandas-dataframes.md)
+67. [Charts and ordinary least squares](67-charts-and-statistics.md)
+68. [Train, score, and predict](68-machine-learning.md)
+69. [CPU deep learning and Python interoperability](69-cpu-deep-learning.md)
 
 ## References
 

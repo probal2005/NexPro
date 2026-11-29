@@ -8,13 +8,13 @@ from urllib.parse import urlsplit
 from nexpro.standard import _CodedError, _FunctionValue
 
 
-_HOST = ContextVar("nexpro_host", default=(None, False))
+_HOST = ContextVar("nexpro_host", default=(None, False, False))
 
 
-def configure_host(root=None, network=False):
+def configure_host(root=None, network=False, python_adapters=False):
     import sys
 
-    if sys.platform == "emscripten" and (root is not None or network):
+    if sys.platform == "emscripten" and (root is not None or network or python_adapters):
         raise _CodedError("permission_denied", "Host access is unavailable in the Playground.")
     if root is not None:
         try:
@@ -23,7 +23,7 @@ def configure_host(root=None, network=False):
             raise _CodedError("io_error", "The I/O root could not be resolved.") from error
         if not root.is_dir():
             raise ValueError("The I/O root must be a directory.")
-    return _HOST.set((root, network))
+    return _HOST.set((root, network, python_adapters))
 
 
 def reset_host(token):
@@ -36,13 +36,19 @@ def _compiled_host_args():
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     parser.add_argument("--io-root")
     parser.add_argument("--allow-network", action="store_true")
+    parser.add_argument("--allow-python", action="store_true")
     settings, _ = parser.parse_known_args()
-    configure_host(settings.io_root, settings.allow_network)
+    configure_host(settings.io_root, settings.allow_network, settings.allow_python)
 
 
 def _require_network():
     if not _HOST.get()[1]:
         raise _CodedError("permission_denied", "Network access requires --allow-network.")
+
+
+def _require_python():
+    if not _HOST.get()[2]:
+        raise _CodedError("permission_denied", "Python adapters require --allow-python.")
 
 
 def _host_path(name):

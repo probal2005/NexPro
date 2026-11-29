@@ -1,0 +1,6 @@
+import "std/sklearn" as model
+import "std/math" as math
+trained = model.fit([[1], [2], [3], [4]], [10, 12, 14, 16], "regression", 7)
+report = model.score(trained, [[5], [6]], [18, 20])
+say math.round(report["mean_absolute_error"], 6)
+say [math.round(value, 2) for value in model.predict(trained, [[7], [8]])]

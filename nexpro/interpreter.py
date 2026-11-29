@@ -48,11 +48,11 @@ from nexpro.ast import (
 )
 
 from nexpro.data_builtins import DATA_BUILTINS, _argument_scope, _add_named, _spread_keywords, _spread_positionals, _call_builtin, _extended_arithmetic, _say_value
-from nexpro.host import HOST_MODULES
+from nexpro.libraries import MODULES
 from nexpro.errors import EXECUTION_ERRORS
 from nexpro.errors import RuntimeError as NexProRuntimeError
 from nexpro.runtime import Runtime
-from nexpro.standard import STANDARD_MODULES, _FunctionValue, _lexical_binding, _Iterator, _Class, _Instance, _Interface, _exception_constructor, _exception_matches, _invoke_method, _decorate, _bindings, _display_text, _matches_type, _matches_value, _binary_value, _unary_number, _Record, _read_index, _optional_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
+from nexpro.standard import _FunctionValue, _lexical_binding, _Iterator, _Class, _Instance, _Interface, _exception_constructor, _exception_matches, _invoke_method, _decorate, _bindings, _display_text, _matches_type, _matches_value, _binary_value, _unary_number, _Record, _read_index, _optional_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
 
 
 class _ReturnFromFunction(Exception):
@@ -125,8 +125,8 @@ class Interpreter:
                 module.module_exports = self.module_exports
                 module.exports = self.module_exports.get(node.path)
                 module.function_depth = self.function_depth
-                if node.path in STANDARD_MODULES or node.path in HOST_MODULES:
-                    module.functions.update(STANDARD_MODULES.get(node.path) or HOST_MODULES[node.path])
+                if node.path in MODULES:
+                    module.functions.update(MODULES[node.path])
                 else:
                     try:
                         module.visit_block(self.module_bodies[node.path])

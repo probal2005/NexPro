@@ -13,6 +13,20 @@ license-files = ["LICENSE"]
 [project.optional-dependencies]
 mysql = ["PyMySQL>=1.2.4,<2"]
 mongo = ["pymongo>=4.10,<5"]
+science = ["numpy>=1.26,<3", "pandas>=2.2,<3", "matplotlib>=3.9,<4", "seaborn>=0.13,<0.14", "statsmodels>=0.14.4,<0.15"]
+ml = ["numpy>=1.26,<3", "scikit-learn>=1.5,<2"]
+boost = [
+    "numpy>=1.26,<3",
+    "scikit-learn>=1.5,<2",
+    "xgboost-cpu>=2.1,<4; sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "xgboost>=2.1,<4; sys_platform != 'linux' or platform_machine != 'x86_64'",
+    "lightgbm>=4.5,<5",
+]
+tensorflow = [
+    "tensorflow-cpu>=2.19,<2.21; sys_platform != 'darwin'",
+    "tensorflow>=2.19,<2.21; sys_platform == 'darwin'",
+]
+torch = ["numpy>=1.26,<3", "torch>=2.6,<3"]
 
 [project.urls]
 Repository = "https://github.com/probal2005/NexPro"

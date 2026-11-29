@@ -1,0 +1,5 @@
+import "std/numpy" as np
+matrix = np.array([[1, 2], [3, 4]], "int64")
+say np.shape(matrix)
+say np.dtype(matrix)
+say np.values(np.matmul(matrix, matrix))

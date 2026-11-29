@@ -146,6 +146,7 @@ def main(argv=None):
     run.add_argument("source", type=Path, nargs="?")
     run.add_argument("--io-root", type=Path, help="Grant file access inside an existing directory")
     run.add_argument("--allow-network", action="store_true", help="Enable database connections and loopback HTTP")
+    run.add_argument("--allow-python", action="store_true", help="Enable optional scientific Python adapters")
     run.add_argument("--trace", action="store_true", help="Print executed NexPro statements to stderr")
     check = commands.add_parser("check", help="Check syntax and imports without running")
     check.add_argument("source", type=Path, nargs="?")
@@ -242,7 +243,7 @@ def main(argv=None):
         root = project.root if project else None
         if args.command == "run":
             trace = (lambda line: print(line, file=sys.stderr)) if args.trace else None
-            token = configure_host(args.io_root, args.allow_network)
+            token = configure_host(args.io_root, args.allow_network, args.allow_python)
             try:
                 run_file(args.source, trace=trace, project_root=root, graph=graph)
             finally:

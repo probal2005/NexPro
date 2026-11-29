@@ -1,4 +1,4 @@
-# NexPro 7.0 language inventory
+# NexPro 8.0 language inventory
 
 Use this alongside the [formal grammar](../docs/grammar.md) and the [language reference](../docs/language.md).
 
@@ -25,7 +25,7 @@ These 27 functions are available without importing a module.
 
 ## Standard modules
 
-NexPro 7.0 ships 23 standard modules with 110 exported functions. Import a module with an alias.
+NexPro 8.0 ships 33 standard modules with 142 exported functions. Import a module with an alias.
 
 | Module | Exports |
 | --- | --- |
@@ -34,23 +34,33 @@ NexPro 7.0 ships 23 standard modules with 110 exported functions. Import a modul
 | `std/date` | `parse`, `add_days`, `days_between` |
 | `std/decimal` | `parse`, `round`, `format` |
 | `std/dict` | `has`, `remove`, `merge`, `values`, `items` |
+| `std/file` | `open`, `read`, `read_line`, `write`, `close` |
+| `std/http` | `app`, `route`, `dispatch`, `json`, `html`, `response_data`, `serve` |
 | `std/iter` | `from`, `next`, `close` |
 | `std/json` | `parse`, `stringify` |
+| `std/lightgbm` | `fit`, `predict`, `score` |
 | `std/linked_list` | `new`, `append`, `insert`, `remove`, `to_list` |
 | `std/list` | `insert`, `pop`, `remove`, `unique`, `map`, `filter`, `find`, `group_by`, `sort_by`, `reduce`, `zip`, `enumerate`, `flat_map` |
 | `std/math` | `abs`, `round`, `sqrt` |
-| `std/queue` | `new`, `enqueue`, `dequeue`, `peek`, `to_list` |
-| `std/record` | `from_dict`, `to_dict`, `update` |
-| `std/set` | `new`, `has`, `add`, `discard`, `union`, `intersection` |
-| `std/stats` | `mean`, `median`, `count_by` |
-| `std/table` | `join`, `duplicates` |
-| `std/text` | `replace`, `find`, `contains`, `starts_with`, `ends_with`, `parse_int`, `parse_float` |
-| `std/file` | `open`, `read`, `read_line`, `write`, `close` |
-| `std/http` | `app`, `route`, `dispatch`, `json`, `html`, `response_data`, `serve` |
+| `std/matplotlib` | `bar`, `line` |
 | `std/mongo` | `connect`, `find`, `insert`, `close` |
 | `std/mysql` | `connect`, `execute`, `begin`, `commit`, `rollback`, `close` |
+| `std/numpy` | `array`, `shape`, `dtype`, `values`, `add`, `matmul`, `mean` |
+| `std/pandas` | `from_rows`, `from_csv`, `rows`, `to_csv`, `fill_null`, `group_sum` |
 | `std/path` | `join`, `list`, `mkdir`, `exists` |
+| `std/queue` | `new`, `enqueue`, `dequeue`, `peek`, `to_list` |
+| `std/record` | `from_dict`, `to_dict`, `update` |
+| `std/seaborn` | `bar` |
+| `std/set` | `new`, `has`, `add`, `discard`, `union`, `intersection` |
+| `std/sklearn` | `fit`, `predict`, `score` |
 | `std/sqlite` | `connect`, `execute`, `begin`, `commit`, `rollback`, `close` |
+| `std/stats` | `mean`, `median`, `count_by` |
+| `std/statsmodels` | `ols` |
+| `std/table` | `join`, `duplicates` |
 | `std/template` | `compile`, `render` |
+| `std/tensorflow` | `fit`, `predict`, `score` |
+| `std/text` | `replace`, `find`, `contains`, `starts_with`, `ends_with`, `parse_int`, `parse_float` |
+| `std/torch` | `fit`, `predict`, `score` |
+| `std/xgboost` | `fit`, `predict`, `score` |
 
 [Course index](README.md)
