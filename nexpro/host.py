@@ -385,6 +385,52 @@ def _http_html(value, status=200):
     return _Response(value, status, "text/html; charset=utf-8")
 
 
+def _http_asset(value, kind):
+    types = {"javascript": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8",
+             "svg": "image/svg+xml", "vtt": "text/vtt; charset=utf-8"}
+    if not isinstance(value, str) or not isinstance(kind, str) or kind not in types:
+        raise TypeError("Expected text and javascript, css, svg, or vtt asset type.")
+    return _Response(value, 200, types[kind])
+
+
+@_io_error
+def _http_media(name):
+    path = _host_path(name)
+    types = {".wav": "audio/wav", ".mp3": "audio/mpeg", ".ogg": "audio/ogg",
+             ".mp4": "video/mp4", ".webm": "video/webm"}
+    content_type = types.get(path.suffix.lower())
+    if not content_type or not path.is_file():
+        return _http_json({"error": "media_not_found"}, 404)
+    with path.open("rb") as stream:
+        value = stream.read(8_388_609)
+    if len(value) > 8_388_608:
+        return _http_json({"error": "media_too_large"}, 413)
+    return _Response(value, 200, content_type)
+
+
+def _http_media_range(body, header):
+    import re
+
+    if header is None:
+        return 200, body, {"Accept-Ranges": "bytes"}
+    size = len(body)
+    match = re.fullmatch(r"bytes=([0-9]{0,18})-([0-9]{0,18})", header.strip())
+    if match and size:
+        first, last = match.groups()
+        if first:
+            start = int(first)
+            end = min(int(last), size - 1) if last else size - 1
+        elif last:
+            start = max(0, size - int(last))
+            end = size - 1
+        else:
+            start, end = 1, 0
+        if 0 <= start <= end < size:
+            return 206, body[start:end + 1], {"Accept-Ranges": "bytes",
+                                              "Content-Range": f"bytes {start}-{end}/{size}"}
+    return 416, b"", {"Accept-Ranges": "bytes", "Content-Range": f"bytes */{size}"}
+
+
 def _http_route(app, method, path, handler):
     import re
 
@@ -480,21 +526,27 @@ def _http_serve(app, port=8000):
             self.connection.settimeout(10)
 
         def send_nexpro(self, response):
+            status = response.status
+            headers = response.headers
             try:
                 if response.content_type.startswith("application/json"):
                     body = json.dumps(response.value, ensure_ascii=False, allow_nan=False).encode("utf-8")
+                elif isinstance(response.value, bytes):
+                    status, body, ranges = _http_media_range(response.value, self.headers.get("Range"))
+                    headers = {**headers, **ranges}
                 else:
                     body = response.value.encode("utf-8")
             except (ValueError, TypeError, UnicodeError):
                 response = _http_json({"error": "invalid_response"}, 500)
+                status, headers = response.status, response.headers
                 body = b'{"error":"invalid_response"}'
-            if response.status in (204, 205, 304):
+            if status in (204, 205, 304):
                 body = b""
-            self.send_response(response.status)
+            self.send_response(status)
             self.send_header("Content-Type", response.content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("X-Content-Type-Options", "nosniff")
-            for name, header in response.headers.items():
+            for name, header in headers.items():
                 self.send_header(name, header)
             self.end_headers()
             if body:
@@ -576,7 +628,7 @@ HOST_MODULES = {
     "std/mongo": {"connect": _mongo_connect, "find": _mongo_find, "insert": _mongo_insert, "close": _mongo_close},
     "std/template": {"compile": _Template, "render": _template_render},
     "std/http": {"app": _WebApp, "route": _http_route, "dispatch": _http_dispatch, "json": _http_json,
-                 "html": _http_html, "response_data": _http_response_data, "serve": _http_serve},
+                 "html": _http_html, "asset": _http_asset, "media": _http_media, "response_data": _http_response_data, "serve": _http_serve},
 }
 
 

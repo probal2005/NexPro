@@ -90,6 +90,8 @@ be shared through ordinary file sync within a trusted group.
 
 ## Templates and HTTP
 
+See the [web platform reference](web-platform.md) for structured documents, typed forms, browser events, and media assets.
+
 Compile trusted HTML with `std/template.compile(text)` and use
 `render(template, values)` to substitute escaped scalar values such as
 `{{ item.name }}`. Place substitutions in HTML text or ordinary quoted

@@ -1,0 +1,160 @@
+import "std/html" as h
+import "std/dom" as dom
+import "std/forms" as forms
+import "std/http" as http
+import "std/media" as media
+import "std/file" as files
+import "std/dict" as dictionaries
+
+function e(tag, attributes, children) -> html_node
+    return h.element(tag, attributes, children)
+end
+
+function error_slot(name: string) -> html_node
+    return e("p", {"id": name + "-error", "data-nx-error-for": name, "role": "alert"}, "")
+end
+
+function field(name, title, kind) -> list
+    return [
+        e("label", {"for": name}, title),
+        e("input", {"id": name, "name": name, "type": kind, "required": true, "aria-describedby": name + "-error"}, null),
+        error_slot(name)
+    ]
+end
+
+function registration() -> html_node
+    form_attributes = dictionaries.merge({"action": "/api/register", "method": "post"},
+        dom.on("submit", [dom.request_json("/api/register", "#registration-result", "POST")]))
+    return e("section", null, [
+        e("h2", null, "Register for a workshop"),
+        e("form", form_attributes, [
+            e("fieldset", null, [
+                e("legend", null, "Registration details"),
+                field("name", "Name", "text"),
+                field("seats", "Seats", "number"),
+                e("label", {"for": "topic"}, "Topic"),
+                e("select", {"id": "topic", "name": "topic", "aria-describedby": "topic-error"}, [
+                    e("option", {"value": "html"}, "HTML documents"),
+                    e("option", {"value": "media"}, "Media and browser events")
+                ]),
+                error_slot("topic"),
+                e("label", {"for": "city"}, "City"),
+                e("input", {"id": "city", "name": "city", "list": "cities"}, null),
+                e("datalist", {"id": "cities"}, [e("option", {"value": "Dhaka"}, null), e("option", {"value": "Kolkata"}, null)]),
+                e("label", {"for": "note"}, "Notes"),
+                e("textarea", {"id": "note", "name": "note", "rows": 3, "maxlength": 200}, ""),
+                e("div", null, e("button", {"type": "submit"}, "Register"))
+            ])
+        ]),
+        e("output", {"id": "registration-result", "aria-live": "polite"}, "")
+    ])
+end
+
+function player_assets(id)
+    display = [dom.action("media_status", "#" + id + "-status", "#" + id)]
+    return dictionaries.merge({"id": id}, dictionaries.merge(dom.on("play", display),
+        dictionaries.merge(dom.on("pause", display), dictionaries.merge(
+            dom.on("timeupdate", display), dom.on("loadedmetadata", display)))))
+end
+
+function media_buttons(id: string) -> list
+    selector = "#" + id
+    return [
+        e("button", dom.on("click", [dom.action("play", selector)]), "Play " + id),
+        e("button", dom.on("click", [dom.action("pause", selector)]), "Pause " + id),
+        e("button", dom.on("click", [dom.action("seek", selector, 0)]), "Restart " + id),
+        e("p", {"id": id + "-status"}, "Ready")
+    ]
+end
+
+function media_catalog() -> html_node
+    return e("section", null, [
+        e("h2", null, "Media catalog"),
+        e("button", dom.on("click", [dom.request_json("/api/catalog", "#catalog-result")]), "Load catalog"),
+        e("p", {"id": "catalog-result", "aria-live": "polite"}, ""),
+        media.element("audio", [e("source", {"src": "/media/tone.wav", "type": "audio/wav"}, null)], player_assets("audio")),
+        media_buttons("audio"),
+        media.element("video", [e("source", {"src": "/media/sample.webm", "type": "video/webm"}, null)], player_assets("video"),
+            [e("track", {"kind": "captions", "src": "/captions.vtt", "srclang": "en", "label": "English", "default": true}, null)]),
+        media_buttons("video"),
+        e("iframe", {"src": "/guide", "title": "Media controls guide", "width": 480, "height": 155, "loading": "lazy"}, null)
+    ])
+end
+
+function index(request)
+    return http.html(h.document("NexPro Workshop Studio", e("main", null, [
+        e("h1", null, "NexPro Workshop Studio"), registration(), media_catalog()
+    ]), {"description": "A typed NexPro registration form and media catalog.", "styles": ["/site.css"], "runtime": "/runtime.js"}))
+end
+
+function guide(request)
+    return http.html(h.document("Media controls guide", e("main", null, [
+        e("h1", null, "Media controls"), e("p", null, "Use Play, Pause or Restart for either player.")
+    ])))
+end
+
+function style(request)
+    source = files.open("site.css")
+    try
+        return http.asset(files.read(source), "css")
+    finally
+        files.close(source)
+    end
+end
+
+function javascript(request)
+    return http.asset(dom.runtime(), "javascript")
+end
+
+function captions(request)
+    return http.asset("WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nAnimated color bars.\n", "vtt")
+end
+
+function serve_media(request)
+    match request["params"]["file"]
+        case value "tone.wav"
+            return http.media("media/tone.wav")
+        case value "sample.webm"
+            return http.media("media/sample.webm")
+        else
+            return http.json({"error": "not_found"}, 404)
+    end
+end
+
+function catalog(request)
+    return http.json({"message": "The catalog has two items.", "items": ["tone.wav", "sample.webm"]})
+end
+
+function register(request)
+    schema = {
+        "name": {"type": "string", "required": true, "min": 2, "max": 60},
+        "seats": {"type": "integer", "required": true, "min": 1, "max": 4},
+        "topic": {"type": "string", "required": true, "choices": ["html", "media"]},
+        "city": {"type": "string", "max": 80},
+        "note": {"type": "string", "max": 200}
+    }
+    incoming = request["json"]
+    if incoming == null
+        incoming = {name: values[0] for [name, values] in dictionaries.items(request["form"]) if len(values) == 1}
+    end
+    if type_of(incoming) != "dictionary"
+        return http.json({"message": "Submit form fields as a JSON object."}, 400)
+    end
+    validation = forms.validate(incoming, schema)
+    if not validation["ok"]
+        return http.json({"message": "Check the highlighted fields.", "errors": validation["errors"]}, 422)
+    end
+    values = validation["values"]
+    return http.json({"message": "Registration accepted for " + values["name"] + ".", "seats": values["seats"]})
+end
+
+app = http.app()
+http.route(app, "GET", "/", index)
+http.route(app, "GET", "/guide", guide)
+http.route(app, "GET", "/site.css", style)
+http.route(app, "GET", "/runtime.js", javascript)
+http.route(app, "GET", "/captions.vtt", captions)
+http.route(app, "GET", "/media/{file}", serve_media)
+http.route(app, "GET", "/api/catalog", catalog)
+http.route(app, "POST", "/api/register", register)
+http.serve(app, 0)

@@ -2,7 +2,7 @@
 
 from inspect import getsource
 
-from nexpro import data_builtins, host, interop, libraries, standard
+from nexpro import data_builtins, host, interop, libraries, standard, web_api
 from nexpro.ast import (
     Member, OptionalMember, OptionalIndex, Module, Slice, Assert, Assign, Pass, GlobalAssign, Spread, Destructure, Binary, Boolean, Call, Function, Class, Interface, Let, Enum, If, Match, Null, Number, Record, Return, Say, String,
     Unary, Variable, While, Index, ListLiteral, TupleLiteral, Yield, ListComprehension, DictionaryComprehension, Interpolation, For, Break, Continue, Logical, Coalesce, Lambda, Dictionary, SetItem, Try, Throw, Rethrow, ExceptionDeclaration,
@@ -19,6 +19,7 @@ import sys
 # NexPro standard modules
 # NexPro host modules
 # NexPro analytics modules
+# NexPro web API
 
 # Supported runtime errors
 _source_map = {}
@@ -197,7 +198,7 @@ if __name__ == '__main__':
 
 
 class GeneratedCode(list):
-    def __init__(self, include_host, include_analytics):
+    def __init__(self, include_host, include_analytics, include_web):
         runtime = _RUNTIME.replace("# Supported runtime errors", f"_runtime_errors = ({_ERROR_TYPES})")
         runtime = runtime.replace("# NexPro data built-ins", getsource(data_builtins).rstrip())
         runtime = runtime.replace("# NexPro standard modules", getsource(standard).rstrip())
@@ -213,6 +214,12 @@ class GeneratedCode(list):
                                       adapters + "\nSTANDARD_MODULES.update(ANALYTICS_MODULES)")
         else:
             runtime = runtime.replace("# NexPro analytics modules\n", "")
+        if include_web:
+            source = getsource(web_api).replace("from nexpro.standard import _CodedError\n", "")
+            source = source.replace("_BROWSER_SOURCE = None", f"_BROWSER_SOURCE = {web_api._dom_runtime()!r}", 1)
+            runtime = runtime.replace("# NexPro web API", source.rstrip() + "\nSTANDARD_MODULES.update(WEB_MODULES)")
+        else:
+            runtime = runtime.replace("# NexPro web API\n", "")
         super().__init__(runtime.splitlines())
         self.locations = {}
         self.function = "<program>"
@@ -613,7 +620,7 @@ def compile_program(program):
                for statement in body if isinstance(statement, Module)}
     include_analytics = bool(imports & interop.ANALYTICS_MODULES.keys())
     include_host = include_analytics or bool(imports & host.HOST_MODULES.keys())
-    lines = GeneratedCode(include_host, include_analytics)
+    lines = GeneratedCode(include_host, include_analytics, bool(imports & web_api.WEB_MODULES.keys()))
     lines.modules = {path: f"_module_{i}" for i, path in enumerate(modules)}
     for path, body in modules.items():
         lines.append(f"        def {lines.modules[path]}():")

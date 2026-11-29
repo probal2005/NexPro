@@ -1,5 +1,12 @@
 # Upgrade NexPro
 
+## Upgrade to NexPro 11.0
+
+Regenerate standalone Python to use the new [web API](web-platform.md).
+The wheel and generated Python include the browser bridge. Templates and
+existing HTTP routes remain available. Use the existing host grants when
+serving local media or running the workshop examples.
+
 ## Upgrade to NexPro 10.2
 
 Recompile programs that use the [new application modules](application-runtime.md).

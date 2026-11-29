@@ -1,5 +1,6 @@
 import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { compactProjectInput } from './browser-numbers.mjs';
 import { schemas } from './project-demo/schemas.mjs';
@@ -80,6 +81,25 @@ liveProjects.push({
   title: 'Inventory Reconciliation',
   description: 'Compare expected and counted stock from two CSV files.',
 });
+const webExamples = 'dist/examples/web-platform';
+await mkdir(`${webExamples}/assets`, { recursive: true });
+const python = process.env.NEXPRO_PYTHON || 'python3';
+const runNexPro = (file, args = [], input) => execFileSync(python,
+  ['-m', 'nexpro.cli', 'run', file, ...args], {
+    input, encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' },
+  });
+runNexPro('examples/web-platform/site.pa', ['--io-root', webExamples]);
+const reconciliation = runNexPro('examples/supplier-reconciliation/main.pa', [],
+  await readFile('examples/supplier-reconciliation/sample.json'));
+await writeFile(`${webExamples}/report.html`, runNexPro('examples/web-platform/report.pa', [], reconciliation));
+await writeFile(`${webExamples}/reference.html`, runNexPro('examples/web-platform/reference.pa'));
+await cp('examples/web-platform/site.css', `${webExamples}/assets/site.css`);
+await cp('web/favicon.png', `${webExamples}/assets/icon.png`);
+liveProjects.push(
+  { href: '/examples/web-platform/', title: 'NexPro Field Guide', description: 'Read a multi-page website generated from a NexPro program.' },
+  { href: '/examples/web-platform/reference.html', title: 'HTML Reference Practice', description: 'Explore formatting, column groups, and short forms quizzes.' },
+  { href: '/examples/web-platform/report.html', title: 'Supplier Reconciliation Report', description: 'Review accepted, rejected, and unmatched rows in a responsive HTML table.' },
+);
 const projectLinks = liveProjects.map(({ slug, href, title, description }) => (
   `<li><a href="${href ?? `/projects/${encodeURIComponent(slug)}/`}">` +
   `<strong>${escape(title)}</strong><span>${escape(description)}</span></a></li>`
@@ -89,7 +109,7 @@ await writeFile('dist/index.html', template.replaceAll('__NEXPRO_VERSION__', ver
   .replace('<!-- NEXPRO_PROJECT_LINKS -->', () => projectLinks.join('\n        ')));
 
 for (const name of await readdir('nexpro')) {
-  if (name.endsWith('.py')) await cp(`nexpro/${name}`, `dist/nexpro/${name}`);
+  if (name.endsWith('.py') || name === 'browser-runtime.js') await cp(`nexpro/${name}`, `dist/nexpro/${name}`);
 }
 for (const name of [
   'hello', 'variables', 'precedence', 'functions', 'scope', 'temperature', 'greeting',

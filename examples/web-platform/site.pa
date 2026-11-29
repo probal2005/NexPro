@@ -1,0 +1,48 @@
+import "std/html" as h
+import "std/file" as f
+
+function link(url: string, title: string) -> html_node
+    return h.element("a", {"href": url}, title)
+end
+
+function save(path: string, text: string)
+    file = f.open(path, "w")
+    try
+        f.write(file, text)
+    finally
+        f.close(file)
+    end
+end
+
+navigation = h.element("nav", {"aria-label": "Main navigation"}, [
+    link("index.html", "Home"), " · ", link("guide.html", "Guide")
+])
+credits = h.element("footer", null, "Built with NexPro")
+home = h.element("main", null, [
+    h.element("h1", null, "NexPro Field Guide"),
+    h.element("p", null, "Learn to publish structured documents, reports and local applications."),
+    h.element("ul", null, [
+        h.element("li", null, link("guide.html#commands", "Commands")),
+        h.element("li", null, link("guide.html#terms", "Terms"))
+    ])
+])
+guide = h.element("main", null, [
+    h.element("h1", null, "Field guide"),
+    h.element("h2", {"id": "commands"}, "Commands"),
+    h.element("ol", null, [
+        h.element("li", null, ["Check with ", h.element("code", null, "nexpro check --types")]),
+        h.element("li", null, ["Run with ", h.element("code", null, "nexpro run")])
+    ]),
+    h.element("h2", {"id": "terms"}, "Terms"),
+    h.element("dl", null, [
+        h.element("dt", null, "Entity"), h.element("dd", null, h.unescape("&copy;")),
+        h.element("dt", null, "Source"), h.element("dd", null, "A UTF-8 .pa document 📄")
+    ]),
+    h.element("p", null, [h.element("strong", null, "Important"), ": escaping user text preserves characters such as < and &."])
+])
+options = {
+    "description": "A semantic multi-page website generated from a NexPro program.",
+    "favicon": h.asset("assets", "icon.png"), "styles": [h.asset("assets", "site.css")]
+}
+save("index.html", h.document("NexPro Field Guide", [navigation, home, credits], options))
+save("guide.html", h.document("Guide | NexPro Field Guide", [navigation, guide, credits], options))

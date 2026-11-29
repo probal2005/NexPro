@@ -1,0 +1,16 @@
+import "std/html" as h
+import "std/json" as json
+
+function rows(label: string, values: list) -> list
+    return [[label, value] for value in values]
+end
+
+source = json.parse(input())
+entries = rows("Accepted", source["accepted"]) + rows("Rejected", source["rejected"]) + rows("Unmatched", source["unmatched"])
+summary = h.element("main", null, [
+    h.element("h1", null, "Supplier reconciliation"),
+    h.element("p", null, ["Exact total: ", h.element("strong", null, source["exact_total"])]),
+    h.element("div", {"class": "table-scroll", "role": "region", "aria-label": "Reconciliation results", "tabindex": 0},
+        h.table("Processed supplier records", ["Status", "Record"], entries))
+])
+say h.document("Supplier reconciliation", summary, {"styles": ["assets/site.css"], "description": "Supplier reconciliation results."})

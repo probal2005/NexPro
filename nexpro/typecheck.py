@@ -168,6 +168,12 @@ def bind(actual, expected, bindings):
 
 
 _STANDARD_RETURNS = {
+    "std/html": {"element": "html_node", "fragment": "html_node", "table": "html_node",
+                 "document": "string", "render": "string", "escape": "string", "unescape": "string",
+                 "asset": "string", "encode_component": "string"},
+    "std/forms": {"validate": "dictionary"},
+    "std/dom": {"on": "dictionary", "action": "dictionary", "request_json": "dictionary", "runtime": "string"},
+    "std/media": {"element": "html_node"},
     "std/net": {"parse_url": "dictionary", "encode_url": "string", "request": "dictionary",
                 "connect": "socket", "listen": "socket", "accept": "socket", "port": "integer"},
     "std/task": {"pool": "worker_pool", "start": "task", "cancel": "boolean",

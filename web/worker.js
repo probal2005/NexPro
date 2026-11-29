@@ -1,7 +1,7 @@
 const RUNTIME_URL = new URL('pyodide/', self.location.href).href;
 const MODULES = [
   '__init__', '__version__', 'ast', 'compiler', 'data_builtins', 'errors',
-  'host', 'interop', 'interpreter', 'lexer', 'libraries', 'loader', 'parser', 'runtime', 'standard', 'testing', 'tokens',
+  'host', 'interop', 'interpreter', 'lexer', 'libraries', 'loader', 'parser', 'runtime', 'standard', 'testing', 'tokens', 'web_api',
 ];
 
 async function loadFile(path) {
@@ -17,7 +17,7 @@ self.onmessage = async ({ data }) => {
       importScripts(`${RUNTIME_URL}pyodide.js`);
       const [python, files] = await Promise.all([
         loadPyodide({ indexURL: RUNTIME_URL }),
-        Promise.all(['playground.py', ...MODULES.map(name => `nexpro/${name}.py`)].map(loadFile)),
+        Promise.all(['playground.py', 'nexpro/browser-runtime.js', ...MODULES.map(name => `nexpro/${name}.py`)].map(loadFile)),
       ]);
       python.FS.mkdir('nexpro');
       for (const [path, content] of files) python.FS.writeFile(path, content, { encoding: 'utf8' });

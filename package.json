@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "node web/build.mjs",
-    "test:browser": "node web/tests/smoke.mjs"
+    "test:browser": "node web/tests/smoke.mjs && node web/tests/web-api.mjs"
   },
   "dependencies": {
     "pyodide": "0.28.3"

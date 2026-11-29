@@ -1,0 +1,47 @@
+import "std/html" as html
+
+function e(tag, attributes, children) -> html_node
+    return html.element(tag, attributes, children)
+end
+
+function example(tag, value) -> html_node
+    return e("li", null, [e(tag, null, value), " ", e("code", null, "<" + tag + ">")])
+end
+
+formatting = e("section", null, [
+    e("h2", null, "Formatting"),
+    e("ul", null, [
+        example("i", "Technical term"), example("small", "Fine print"), example("ins", "Added text"),
+        example("sub", "2"), example("strong", "Important"), example("b", "Attention"),
+        example("mark", "Highlighted"), example("del", "Old price"), example("em", "Emphasized"),
+        example("sup", "3"), example("kbd", "Enter"), example("samp", "Syntax and types OK")
+    ]),
+    e("details", null, [
+        e("summary", null, "Quiz: Which element communicates strong importance?"),
+        e("p", null, [e("code", null, "<strong>"), " conveys importance. Bold text alone only draws attention."])
+    ])
+])
+table = e("table", null, [
+    e("caption", null, "Course modules by subject"),
+    e("colgroup", null, [e("col", {"span": 1, "class": "subject"}, null), e("col", {"span": 2}, null)]),
+    e("thead", null, e("tr", null, [
+        e("th", {"scope": "col"}, "Subject"), e("th", {"scope": "col"}, "Lessons"), e("th", {"scope": "col"}, "Practice")
+    ])),
+    e("tbody", null, e("tr", null, [
+        e("th", {"scope": "row"}, "Forms"), e("td", null, "Input and validation"), e("td", null, "Registration")
+    ]))
+])
+forms = e("section", null, [
+    e("h2", null, "Forms quiz"),
+    e("details", null, [
+        e("summary", null, "How do you associate a label with an input?"),
+        e("p", null, "Set the label's for attribute to the input's id. The field's name identifies its submitted value.")
+    ]),
+    e("details", null, [
+        e("summary", null, "Where should a seat limit be enforced?"),
+        e("p", null, "Enforce it in the NexPro server handler. A browser limit can also give earlier feedback.")
+    ])
+])
+say html.document("NexPro HTML reference practice", e("main", null, [
+    e("h1", null, "HTML reference practice"), formatting, table, forms
+]), {"styles": ["assets/site.css"]})

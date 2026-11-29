@@ -46,3 +46,6 @@ version = {attr = "nexpro.__version__.VERSION"}
 
 [tool.setuptools]
 packages = ["nexpro"]
+
+[tool.setuptools.package-data]
+nexpro = ["browser-runtime.js"]

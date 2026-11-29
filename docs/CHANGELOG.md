@@ -4,6 +4,13 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v11.0.0
+
+- Added structured HTML documents, metadata, asset names, table helpers, and escaped text and attributes.
+- Added typed form validation, declarative DOM events, and same-origin browser API requests.
+- Added audio and video builders, captions, sandboxed frames, and byte-range media responses.
+- Added four NexPro web examples, eleven lessons, and browser parity coverage.
+
 ## v10.2.0
 
 - Added buffered text and binary streams with managed handles.

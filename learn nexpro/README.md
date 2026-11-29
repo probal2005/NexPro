@@ -1,6 +1,6 @@
 # Learn NexPro
 
-Learn NexPro 10.2 in 79 numbered lessons, from your first program to a
+Learn NexPro 11.0 in 90 numbered lessons, from your first program to a
 SQLite-backed API and a local demand forecast. Start at lesson 01 or jump to the language, data, and API
 topics that fit your project.
 
@@ -136,6 +136,20 @@ Use the [advanced project lab](advanced-project-lab.md) to practice with ten liv
 77. [URLs, HTTP, and TCP](77-networking.md)
 78. [Database cursors and pools](78-ndbc.md)
 79. [Optional adapters and typed packages](79-vision-package.md)
+
+## Web platform in NexPro 11.0
+
+80. [HTML documents from NexPro](80-web-documents.md)
+81. [Elements, attributes, and semantics](81-elements-and-attributes.md)
+82. [Unicode, entities, symbols, and URLs](82-unicode-entities-and-paths.md)
+83. [Navigation, favicons, and page metadata](83-navigation-and-metadata.md)
+84. [Tables and list structures](84-tables-and-lists.md)
+85. [Text formatting and code](85-formatting-and-code.md)
+86. [Form controls and typed validation](86-forms-and-validation.md)
+87. [Responsive layouts and iframes](87-responsive-layout-and-frames.md)
+88. [DOM selection, events, and Web APIs](88-dom-events-and-web-apis.md)
+89. [Audio, video, and the media DOM](89-audio-and-video.md)
+90. [Publish and verify a NexPro web project](90-web-platform-capstone.md)
 
 ## References
 

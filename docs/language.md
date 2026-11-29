@@ -3,6 +3,8 @@
 This reference and the [grammar](grammar.md) and the [type reference](types.md) and [foundations reference](foundations.md) describe the supported language. The CLI interpreter and compiler use the same parser. A program is
 UTF-8 text, typically saved with a `.pa` extension.
 
+For the HTML value type, forms, and browser actions, see the [web platform](web-platform.md).
+
 ## Source text and values
 
 - Names and keywords are case-sensitive. A name starts with a letter or
