@@ -27,7 +27,7 @@ _ELEMENT_ATTRS = {
     "audio": "src controls loop muted autoplay preload", "video": "src poster controls loop muted autoplay preload width height playsinline",
     "source": "src type media", "track": "src kind srclang label default",
     "iframe": "src title width height loading referrerpolicy sandbox",
-    "form": "action method autocomplete", "input": "name type value placeholder min max step pattern minlength maxlength size autocomplete list multiple checked required disabled readonly",
+    "form": "action method autocomplete enctype", "input": "name type value placeholder min max step pattern minlength maxlength size autocomplete list multiple checked required disabled readonly accept",
     "textarea": "name placeholder rows cols minlength maxlength required disabled readonly",
     "select": "name multiple required disabled size", "option": "value label selected disabled", "optgroup": "label disabled",
     "button": "type name value disabled", "label": "for", "fieldset": "disabled name",
@@ -204,7 +204,7 @@ def _forms_validate(data, schema):
         if not isinstance(name, str) or not isinstance(spec, dict):
             raise TypeError("Each form field needs a name and a rule dictionary.")
         kind = spec.get("type", "string")
-        if (kind not in ("string", "integer", "boolean", "email")
+        if (kind not in ("string", "integer", "boolean", "email", "url")
                 or spec.keys() - {"type", "required", "min", "max", "choices"}
                 or type(spec.get("required", False)) is not bool
                 or any(type(spec[key]) is not int for key in ("min", "max") if key in spec)
@@ -224,7 +224,7 @@ def _forms_validate(data, schema):
             if not -(2**53 - 1) <= value <= 2**53 - 1:
                 errors[name] = "Enter a whole number within the supported range."
                 continue
-        elif kind in ("string", "email") and isinstance(raw, str):
+        elif kind in ("string", "email", "url") and isinstance(raw, str):
             value = raw.strip()
             if not value and spec.get("required"):
                 errors[name] = "This field is required."
@@ -232,6 +232,15 @@ def _forms_validate(data, schema):
             if kind == "email" and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
                 errors[name] = "Enter an email address."
                 continue
+            if kind == "url":
+                try:
+                    parts = urlsplit(_web_url(value))
+                    if parts.scheme not in ("http", "https") or not parts.hostname:
+                        raise ValueError("Expected an absolute HTTP(S) URL.")
+                    parts.port
+                except ValueError:
+                    errors[name] = "Enter a valid HTTP or HTTPS URL."
+                    continue
         else:
             errors[name] = f"Enter a valid {kind}."
             continue
@@ -448,3 +457,29 @@ WEB_MODULES["std/css"] = {
     "media": _css_media, "supports": _css_supports,
     "frame": _css_frame, "keyframes": _css_keyframes,
 }
+
+
+def _html_image_sources(markup):
+    from html.parser import HTMLParser
+
+    if not isinstance(markup, str):
+        raise TypeError("Expected HTML text.")
+
+    class Images(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.sources = []
+
+        def handle_starttag(self, tag, attributes):
+            if tag == "img":
+                value = dict(attributes).get("src")
+                if value:
+                    self.sources.append(value)
+
+    parser = Images()
+    parser.feed(markup)
+    parser.close()
+    return parser.sources
+
+
+WEB_MODULES["std/html"]["image_sources"] = _html_image_sources

@@ -72,7 +72,7 @@ _TYPE_NAMES = {
 }
 RECORD_FIELD_TYPES = frozenset((*_TYPE_NAMES.values(), "queue", "linked_list", "record", "iterator", "heap", "deque", "exception", "object", "class", "interface", "numeric_array", "dataframe", "model", "array", "text_builder",
                                "file", "binary_file", "worker_pool", "task", "channel", "lock", "socket",
-                               "database", "database_pool", "database_lease", "database_cursor", "html_node", "css_rule"))
+                               "database", "database_pool", "database_lease", "database_cursor", "html_node", "css_rule", "session_store", "upload"))
 
 
 def _type_of(value):
@@ -1823,3 +1823,70 @@ STANDARD_MODULES["std/optional"] = {
     "map": _optional_map,
     "or_else": lambda value, fallback: fallback if value is None else value,
 }
+
+
+def _math_bitwise(operation, left, right):
+    operations = {"and": operator.and_, "or": operator.or_, "xor": operator.xor,
+                  "left_shift": operator.lshift, "right_shift": operator.rshift}
+    if operation not in operations or type(left) is not int or type(right) is not int:
+        raise TypeError("Choose a bitwise operation and two integers.")
+    if operation.endswith("shift") and not 0 <= right <= 4096:
+        raise ValueError("Shift count must be between zero and 4096.")
+    return operations[operation](left, right)
+
+
+def _json_pretty(value):
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2)
+
+
+def _text_count(text, fragment):
+    text, fragment = _text_values(text, fragment)
+    if not fragment:
+        raise ValueError("The search fragment must be nonempty.")
+    return text.count(fragment)
+
+
+class _TestDouble(_FunctionValue):
+    def __init__(self, value):
+        self.calls = []
+
+        def invoke(args, named):
+            self.calls.append({"arguments": list(args), "named": dict(named)})
+            return value
+
+        super().__init__("test_double", invoke)
+
+
+def _test_calls(double):
+    if not isinstance(double, _TestDouble):
+        raise TypeError("Expected a test double.")
+    return [{"arguments": list(call["arguments"]), "named": dict(call["named"])} for call in double.calls]
+
+
+def _test_fixture(setup, test, teardown):
+    if any(not isinstance(function, _FunctionValue) for function in (setup, test, teardown)):
+        raise TypeError("Fixture hooks must be callable.")
+    resource = setup()
+    try:
+        return test(resource)
+    finally:
+        teardown(resource)
+
+
+def _log(level, message, fields=None):
+    if level not in ("debug", "info", "warning", "error") or not isinstance(message, str):
+        raise TypeError("Expected a log level and text message.")
+    fields = {} if fields is None else fields
+    if not isinstance(fields, dict):
+        raise TypeError("Log fields must be a dictionary.")
+    print(_json_stringify({"level": level, "message": message, "fields": fields}), file=sys.stderr)
+
+
+STANDARD_MODULES["std/math"].update({
+    "pi": lambda: math.pi, "e": lambda: math.e, "floor": math.floor,
+    "ceil": math.ceil, "sin": math.sin, "cos": math.cos, "atan2": math.atan2, "bits": _math_bitwise,
+})
+STANDARD_MODULES["std/text"]["count"] = _text_count
+STANDARD_MODULES["std/json"]["pretty"] = _json_pretty
+STANDARD_MODULES["std/test"] = {"stub": _TestDouble, "calls": _test_calls, "fixture": _test_fixture}
+STANDARD_MODULES["std/log"] = {"write": _log}

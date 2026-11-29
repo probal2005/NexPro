@@ -1,0 +1,20 @@
+import "std/test" as test
+
+function setup()
+    return test.stub("stubbed value")
+end
+
+function scenario(double)
+    assert double("request", retry=2) == "stubbed value"
+    calls = test.calls(double)
+    assert len(calls) == 1
+    assert calls[0]["arguments"][0] == "request"
+    assert calls[0]["named"]["retry"] == 2
+    return true
+end
+
+function teardown(resource)
+    assert len(test.calls(resource)) == 1
+end
+
+assert test.fixture(setup, scenario, teardown)

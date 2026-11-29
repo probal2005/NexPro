@@ -1,0 +1,39 @@
+import "std/http" as http
+import "std/html" as html
+import "std/upload" as upload
+
+function page(request)
+    form = html.element("form", {"action": "/upload", "method": "post", "enctype": "multipart/form-data"}, [
+        html.element("label", null, ["Demo file ", html.element("input", {"name": "document", "type": "file", "required": true, "accept": ".bin,.txt"}, null)]),
+        html.element("button", {"type": "submit"}, "Upload")
+    ])
+    return http.html(html.document("File upload demo", [
+        html.element("h1", null, "File upload demo"), form
+    ]))
+end
+
+function receive(request)
+    group = get(request["uploads"], "document", null)
+    if group == null or len(group) != 1
+        return http.json({"message": "Choose one file."}, 422)
+    end
+    item = group[0]
+    metadata = upload.info(item)
+    if metadata["content_type"] != "application/octet-stream" and metadata["content_type"] != "text/plain"
+        return http.json({"message": "Choose a binary or text file for this demo."}, 415)
+    end
+    if metadata["size"] == 0
+        return http.json({"message": "Choose a nonempty file."}, 422)
+    end
+    try
+        upload.save(item, "received.bin")
+    catch (error)
+        return http.json({"message": "Could not create received.bin."}, 409)
+    end
+    return http.json({"name": metadata["name"], "size": metadata["size"]}, 201)
+end
+
+app = http.app()
+http.route(app, "GET", "/", page)
+http.route(app, "POST", "/upload", receive)
+http.serve(app, 0)

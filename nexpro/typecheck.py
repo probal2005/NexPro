@@ -170,11 +170,15 @@ def bind(actual, expected, bindings):
 
 
 _STANDARD_RETURNS = {
+    "std/session": {"store": "session_store", "create": "dictionary",
+                    "verify_csrf": "boolean", "hash_password": "string", "verify_password": "boolean"},
+    "std/upload": {"info": "dictionary", "save": "integer"},
+    "std/test": {"stub": "function", "calls": "list"},
     "std/css": {"rule": "css_rule", "stylesheet": "string", "media": "css_rule",
                 "supports": "css_rule", "frame": "css_rule", "keyframes": "css_rule"},
     "std/html": {"element": "html_node", "fragment": "html_node", "table": "html_node",
                  "document": "string", "render": "string", "escape": "string", "unescape": "string",
-                 "asset": "string", "encode_component": "string"},
+                 "asset": "string", "encode_component": "string", "image_sources": ("list", ("string",))},
     "std/forms": {"validate": "dictionary"},
     "std/dom": {"on": "dictionary", "action": "dictionary", "request_json": "dictionary", "runtime": "string"},
     "std/media": {"element": "html_node"},
@@ -192,7 +196,7 @@ _STANDARD_RETURNS = {
     "std/decimal": {"parse": "decimal", "round": "decimal", "format": "string"},
     "std/date": {"parse": "date", "add_days": "date", "days_between": "integer"},
     "std/text": {"builder": "text_builder", "append": "text_builder", "build": "string", "parse_int": ("union", ("integer", "null")), "parse_float": ("union", ("float", "null"))},
-    "std/json": {"stringify": "string"}, "std/csv": {"stringify": "string"},
+    "std/json": {"stringify": "string", "pretty": "string"}, "std/csv": {"stringify": "string"},
 }
 _BUILTIN_RETURNS = {"int": "integer", "float": "float", "len": "integer", "type_of": "string",
                     "input": "string", "trim": "string", "lower": "string", "upper": "string"}

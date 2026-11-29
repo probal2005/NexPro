@@ -6,7 +6,7 @@ from decimal import Decimal
 from importlib import import_module
 from io import StringIO
 
-from nexpro.host import _host_path, _require_python
+from nexpro.host import _exclusive_bytes, _host_path, _require_python
 from nexpro.standard import _CodedError, _binary_value
 
 
@@ -588,3 +588,35 @@ def _face_detect(filename, minimum_size=24):
 
 
 ANALYTICS_MODULES["std/vision"] = {"detect_faces": _face_detect}
+
+
+def _image_resize(source, destination, width, height):
+    from io import BytesIO
+
+    images = _backend("PIL.Image", "vision")
+    if any(type(size) is not int or not 1 <= size <= 4096 for size in (width, height)):
+        raise ValueError("Image dimensions must be between 1 and 4096.")
+    path = _host_path(source)
+    output = _host_path(destination)
+    format_name = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG"}.get(output.suffix.lower())
+    if format_name is None:
+        raise ValueError("Output must be PNG or JPEG.")
+    try:
+        if path.stat().st_size > 16_777_216:
+            raise _CodedError("image_too_large", "The input image exceeds sixteen MiB.")
+        with images.open(path) as image:
+            if image.width * image.height > 16_000_000:
+                raise _CodedError("image_too_large", "The input image exceeds sixteen million pixels.")
+            rendered = image.convert("RGBA" if format_name == "PNG" else "RGB")
+            rendered.thumbnail((width, height), images.Resampling.LANCZOS)
+            buffer = BytesIO()
+            rendered.save(buffer, format_name)
+        _exclusive_bytes(destination, buffer.getvalue())
+    except images.DecompressionBombError as error:
+        raise _CodedError("image_too_large", "The image exceeds the decoder limits.") from error
+    except OSError as error:
+        raise _CodedError("image_error", "Could not read or write the image.") from error
+    return {"width": rendered.width, "height": rendered.height}
+
+
+ANALYTICS_MODULES["std/vision"]["resize_image"] = _image_resize

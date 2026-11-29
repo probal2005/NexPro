@@ -65,7 +65,7 @@ Build a `form` with `input`, `label`, `button`, `select`, `option`,
 form values, use `std/forms.validate(data, schema)`. The result contains
 `ok`, typed `values`, and an `errors` dictionary keyed by field name.
 
-Rules support `string`, `integer`, `boolean`, and `email`. Use `required`,
+Rules support `string`, `integer`, `boolean`, `email`, and `url`. Use `required`,
 integer `min` and `max`, and `choices`. For text, bounds apply to character
 count after trimming. For integers, bounds apply to the numeric value.
 An unchecked or omitted optional field can be absent from the value map.

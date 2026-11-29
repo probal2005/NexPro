@@ -1,4 +1,4 @@
-# NexPro 11.6 language inventory
+# NexPro 12.3 language inventory
 
 Use this alongside the [formal grammar](../docs/grammar.md) and the [language reference](../docs/language.md).
 
@@ -34,6 +34,8 @@ NexPro 10.2 adds buffered files, tasks, locks, HTTP clients, TCP sockets, NDBC a
 NexPro 11.0 adds structured HTML, forms, DOM actions, media and same-origin browser requests. See the [web platform reference](../docs/web-platform.md).
 
 NexPro 11.6 adds [stylesheet generation through std/css](../docs/css.md), including nested rules, media queries, conditional rules, and animation keyframes.
+
+NexPro 12.3 adds [file transfers, sessions, multipart requests, image resizing, and test doubles](../docs/server-apps.md).
 
 ## Standard modules
 

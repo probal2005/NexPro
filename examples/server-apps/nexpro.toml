@@ -1,0 +1,5 @@
+[project]
+name = "server-apps"
+version = "1.0.0"
+entry = "basics.pa"
+tests = "tests"

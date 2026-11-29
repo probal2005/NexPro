@@ -1,0 +1,9 @@
+import "std/http" as http
+
+function attachment(request)
+    return http.attachment("handout.pdf", "handout.pdf")
+end
+
+app = http.app()
+http.route(app, "GET", "/handout", attachment)
+http.serve(app, 0)

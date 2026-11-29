@@ -50,6 +50,7 @@ lexer, grammar, and abstract syntax tree.
 | **11.0** | Added structured HTML, typed forms, browser events, API requests, and captioned media. | [11.0.0](https://github.com/probal2005/NexPro/releases/tag/v11.0.0) |
 | **11.0.1** | Improved interpreter/compiler parity, collection and parameter type enforcement, and portable dependency locks. | [11.0.1](https://github.com/probal2005/NexPro/releases/tag/v11.0.1) |
 | **11.6** | Added structured CSS generation, a fourteen-page web design gallery, and six lessons on CSS. | [11.6.0](https://github.com/probal2005/NexPro/releases/tag/v11.6.0) |
+| **12.3** | Added server application APIs for files, sessions, uploads and application tests. | [12.3.0](https://github.com/probal2005/NexPro/releases/tag/v12.3.0) |
 
 ## Projects and learning
 
@@ -57,7 +58,7 @@ By version 4.9.1, NexPro had **25 repository projects with live demos** and
 **37 English lessons**. The project collection grew from small calculators
 into a multi-warehouse fulfillment planner, a critical path scheduler, and a
 booking optimizer. Learn NexPro follows a similar progression from a first
-program to publishing a validated invoice tool. The NexPro 6.0 collection grew to **35 repository projects** and **51 English lessons**, including a supplier reconciliation capstone and ten advanced practice projects. NexPro 6.8 added eight general-purpose programming lessons, bringing the course to 59. NexPro 7.0 added five lessons on local applications, bringing the course to 64. NexPro 8.0 added five scientific interoperability lessons, bringing the course to 69. NexPro 8.7 added four lessons on types, bringing the course to 73. NexPro 8.8, 10.2, and 11.0 added lessons on language foundations, local applications, and the web platform, bringing the course to 90. NexPro 11.6 added six CSS lessons, bringing the course to 96.
+program to publishing a validated invoice tool. The NexPro 6.0 collection grew to **35 repository projects** and **51 English lessons**, including a supplier reconciliation capstone and ten advanced practice projects. NexPro 6.8 added eight general-purpose programming lessons, bringing the course to 59. NexPro 7.0 added five lessons on local applications, bringing the course to 64. NexPro 8.0 added five scientific interoperability lessons, bringing the course to 69. NexPro 8.7 added four lessons on types, bringing the course to 73. NexPro 8.8, 10.2, and 11.0 added lessons on language foundations, local applications, and the web platform, bringing the course to 90. NexPro 11.6 added six CSS lessons, bringing the course to 96. NexPro 12.3 added seven lessons on server applications, bringing the course to 103.
 
 [Live projects](https://nexpro-playground.vercel.app/#live-projects) · [Project source](projects/README.md) · [Learn NexPro](learn%20nexpro/README.md)
 

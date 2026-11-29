@@ -1,0 +1,46 @@
+import "std/http" as http
+import "std/forms" as forms
+import "std/html" as html
+import "std/dict" as dictionaries
+
+function page(request)
+    form = html.element("form", {"action": "/survey", "method": "post"}, [
+        html.element("label", null, ["Area ", html.element("input", {"name": "area", "required": true}, null)]),
+        html.element("label", null, ["Follow-up email ", html.element("input", {"name": "email", "type": "email"}, null)]),
+        html.element("label", null, ["Public information URL ", html.element("input", {"name": "source", "type": "url"}, null)]),
+        html.element("button", {"type": "submit"}, "Validate sample")
+    ])
+    return http.html(html.document("Public health survey", [
+        html.element("h1", null, "Public health survey"), html.element("p", null, "Use fictional information in this exercise."), form
+    ]))
+end
+
+function survey(request)
+    values = request["json"]
+    if values == null
+        values = {name: entries[0] for [name, entries] in dictionaries.items(request["form"])}
+    end
+    if type_of(values) != "dictionary"
+        return http.json({"message": "Expected an object."}, 400)
+    end
+    checked = forms.validate(values, {
+        "area": {"required": true, "max": 80},
+        "email": {"type": "email"},
+        "source": {"type": "url"}
+    })
+    if not checked["ok"]
+        return http.json(checked, 422)
+    end
+    return http.json(checked)
+end
+
+function status(request)
+    return http.json({"area": request["params"]["area"], "method": request["method"]})
+end
+
+app = http.app()
+http.route(app, "GET", "/", page)
+http.route(app, "POST", "/survey", survey)
+http.route(app, "PUT", "/survey/{area}", status)
+http.route(app, "PATCH", "/survey/{area}", status)
+http.serve(app, 0)

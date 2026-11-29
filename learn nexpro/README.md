@@ -1,6 +1,6 @@
 # Learn NexPro
 
-Learn NexPro 11.6 in 96 numbered lessons, from your first program to a
+Learn NexPro 12.3 in 103 numbered lessons, from your first program to a
 SQLite-backed API and a local demand forecast. Start at lesson 01 or jump to the language, data, and API
 topics that fit your project.
 
@@ -159,6 +159,16 @@ Use the [advanced project lab](advanced-project-lab.md) to practice with ten liv
 94. [Responsive layout and nesting](94-css-responsive.md)
 95. [Conditional CSS, counters, and logical layout](95-css-conditional.md)
 96. [Themes, transforms, and accessible motion](96-css-motion.md)
+
+## Server applications in NexPro 12.3
+
+97. [Language basics and numeric operators](97-language-basics-lab.md)
+98. [Functions and data transformations](98-functions-and-data-cookbook.md)
+99. [File streams and HTTP downloads](99-files-and-downloads.md)
+100. [HTTP request context and form validation](100-http-request-and-forms.md)
+101. [Cookies, sessions, and CSRF](101-cookies-and-sessions.md)
+102. [Uploads and image processing](102-uploads-and-image-processing.md)
+103. [Application classes, tests, and debugging](103-application-testing-and-debugging.md)
 
 ## References
 

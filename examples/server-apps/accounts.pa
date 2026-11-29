@@ -1,0 +1,42 @@
+import "std/ndbc" as db
+import "std/session" as session
+import "std/path" as paths
+import "std/file" as files
+
+export Accounts
+
+class Accounts
+    function init(self, database)
+        self._db = database
+        db.execute(database, "CREATE TABLE IF NOT EXISTS users (email TEXT PRIMARY KEY, password TEXT NOT NULL, role TEXT NOT NULL)")
+    end
+
+    function signup(self, email: string, password: string) -> boolean
+        changed = db.execute(self._db, "INSERT OR IGNORE INTO users VALUES (?, ?, ?)", [email, session.hash_password(password), "member"])
+        return changed == 1
+    end
+
+    function lookup(self, email: string) -> dictionary?
+        rows = db.execute(self._db, "SELECT email, password, role FROM users WHERE email = ?", [email])
+        return rows?[0]
+    end
+
+    function bootstrap(self)
+        if self.lookup("admin@example.test") != null
+            return null
+        end
+        if not paths.exists("admin-password.txt")
+            throw "setup_required", "An admin-password.txt file is required for first-time setup."
+        end
+        file = files.open("admin-password.txt")
+        try
+            password = trim(files.read(file))
+        finally
+            files.close(file)
+        end
+        if len(password) < 12 or len(password) > 128
+            throw "setup_required", "Use an admin password from 12 to 128 characters."
+        end
+        db.execute(self._db, "INSERT INTO users VALUES (?, ?, ?)", ["admin@example.test", session.hash_password(password), "admin"])
+    end
+end

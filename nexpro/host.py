@@ -461,7 +461,7 @@ def _http_route(app, method, path, handler):
     app.routes.sort(key=lambda route: tuple(literal is not None for literal, _ in route[1]), reverse=True)
 
 
-def _http_dispatch(app, method, target, value=None, form=None):
+def _http_dispatch(app, method, target, value=None, form=None, cookie_header=None, uploads=None):
     from urllib.parse import parse_qs, unquote
 
     if not isinstance(app, _WebApp) or not isinstance(method, str) or not isinstance(target, str):
@@ -484,7 +484,8 @@ def _http_dispatch(app, method, target, value=None, form=None):
             continue
         captures = {name: item for item, (_, name) in zip(path, segments) if name is not None}
         result = handler({"method": method, "path": parsed.path, "params": captures, "query": query,
-                          "json": value, "form": form or {}})
+                          "json": value, "form": form or {},
+                          "cookies": _request_cookies(cookie_header), "uploads": uploads or {}})
         return result if isinstance(result, _Response) else _http_json(result)
     if allowed:
         response = _http_json({"error": "method_not_allowed"}, 405)
@@ -532,8 +533,11 @@ def _http_serve(app, port=8000):
                 if response.content_type.startswith("application/json"):
                     body = json.dumps(response.value, ensure_ascii=False, allow_nan=False).encode("utf-8")
                 elif isinstance(response.value, bytes):
-                    status, body, ranges = _http_media_range(response.value, self.headers.get("Range"))
-                    headers = {**headers, **ranges}
+                    if "Content-Disposition" in headers:
+                        body = response.value
+                    else:
+                        status, body, ranges = _http_media_range(response.value, self.headers.get("Range"))
+                        headers = {**headers, **ranges}
                 else:
                     body = response.value.encode("utf-8")
             except (ValueError, TypeError, UnicodeError):
@@ -563,9 +567,9 @@ def _http_serve(app, port=8000):
             if length > _HTTP_LIMIT:
                 return _http_json({"error": "body_too_large"}, 413)
             if length == 0:
-                return None, None
+                return None, None, None
             content_type = self.headers.get_content_type()
-            if content_type not in ("application/json", "application/x-www-form-urlencoded"):
+            if content_type not in ("application/json", "application/x-www-form-urlencoded", "multipart/form-data"):
                 return _http_json({"error": "unsupported_media_type"}, 415)
 
             def invalid_constant(value):
@@ -575,10 +579,13 @@ def _http_serve(app, port=8000):
                 raw = self.rfile.read(length)
                 if len(raw) != length:
                     raise ValueError("Incomplete request body.")
+                if content_type == "multipart/form-data":
+                    form, uploads = _parse_uploads(self.headers["Content-Type"], raw)
+                    return None, form, uploads
                 text = raw.decode("utf-8")
                 if content_type == "application/json":
-                    return json.loads(text, parse_constant=invalid_constant), None
-                return None, parse_qs(text, keep_blank_values=True, max_num_fields=200)
+                    return json.loads(text, parse_constant=invalid_constant), None, None
+                return None, parse_qs(text, keep_blank_values=True, max_num_fields=200), None
             except (ValueError, UnicodeError, OSError, RecursionError):
                 return _http_json({"error": "invalid_body"}, 400)
 
@@ -597,7 +604,9 @@ def _http_serve(app, port=8000):
                 self.send_nexpro(body)
                 return
             try:
-                response = _http_dispatch(app, self.command, self.path, *body)
+                value, form, uploads = body
+                response = _http_dispatch(app, self.command, self.path, value, form,
+                                          self.headers.get("Cookie"), uploads)
             except Exception as error:
                 print(f"NexPro HTTP handler error: {error}", file=sys.stderr, flush=True)
                 response = _http_json({"error": "internal_error"}, 500)
@@ -1302,3 +1311,257 @@ HOST_MODULES["std/ndbc"] = {
     "close": _ndbc_close, "pool": _NdbcPool, "acquire": _ndbc_acquire, "release": _ndbc_release,
     "close_pool": _ndbc_pool_close,
 }
+
+
+# Server application utilities
+
+def _request_cookies(header):
+    from http.cookies import CookieError, SimpleCookie
+
+    if header is None:
+        return {}
+    if not isinstance(header, str) or len(header) > 8192:
+        return {}
+    values = SimpleCookie()
+    try:
+        values.load(header)
+    except CookieError:
+        return {}
+    return {name: morsel.value for name, morsel in values.items()}
+
+
+def _set_response_cookie(response, name, value, max_age=1800, secure=False):
+    import re
+    from http.cookies import SimpleCookie
+
+    if (not isinstance(response, _Response) or not isinstance(name, str)
+            or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,63}", name)
+            or not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{0,256}", value)
+            or type(max_age) is not int or not 0 <= max_age <= 86400 or type(secure) is not bool):
+        raise ValueError("Expected a response, cookie name, token, and valid cookie options.")
+    jar = SimpleCookie()
+    jar[name] = value
+    cookie = jar[name]
+    cookie["path"] = "/"
+    cookie["max-age"] = max_age
+    cookie["httponly"] = True
+    cookie["samesite"] = "Strict"
+    cookie["secure"] = secure
+    response.headers["Set-Cookie"] = cookie.OutputString()
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+class _SessionStore:
+    _nexpro_type = "session_store"
+
+    def __init__(self, seconds=1800, capacity=256):
+        from threading import Lock
+
+        if type(seconds) is not int or not 1 <= seconds <= 86400 or type(capacity) is not int or not 1 <= capacity <= 4096:
+            raise ValueError("Invalid session lifetime or capacity.")
+        self.seconds = seconds
+        self.capacity = capacity
+        self.tokens = {}
+        self.lock = Lock()
+
+
+def _session_store(store):
+    if not isinstance(store, _SessionStore):
+        raise TypeError("Expected a session store.")
+    return store
+
+
+def _session_create(store, value):
+    import json
+    from secrets import token_urlsafe
+    from time import monotonic
+
+    store = _session_store(store)
+    data = json.dumps(value, allow_nan=False)
+    if len(data.encode("utf-8")) > 8192:
+        raise ValueError("Session data is limited to eight KiB.")
+    token, csrf = token_urlsafe(32), token_urlsafe(32)
+    with store.lock:
+        now = monotonic()
+        store.tokens = {key: entry for key, entry in store.tokens.items() if entry[0] > now}
+        if len(store.tokens) >= store.capacity:
+            raise _CodedError("session_capacity", "The session store is full.")
+        store.tokens[token] = (now + store.seconds, csrf, data)
+    return {"token": token, "csrf": csrf}
+
+
+def _session_get(store, token):
+    import json
+    from time import monotonic
+
+    store = _session_store(store)
+    if not isinstance(token, str):
+        return None
+    with store.lock:
+        entry = store.tokens.get(token)
+        if entry is None:
+            return None
+        deadline, csrf, data = entry
+        if deadline <= monotonic():
+            store.tokens.pop(token)
+            return None
+    return {"csrf": csrf, "data": json.loads(data)}
+
+
+def _session_remove(store, token):
+    store = _session_store(store)
+    if isinstance(token, str):
+        with store.lock:
+            store.tokens.pop(token, None)
+
+
+def _session_verify(store, token, expected):
+    from secrets import compare_digest
+
+    session = _session_get(store, token)
+    return bool(session and isinstance(expected, str) and expected.isascii()
+                and compare_digest(session["csrf"], expected))
+
+
+def _password_hash(password):
+    from hashlib import pbkdf2_hmac
+    from secrets import token_bytes
+
+    if not isinstance(password, str) or not 1 <= len(password) <= 1024:
+        raise ValueError("Expected a password of 1–1024 characters.")
+    salt = token_bytes(16)
+    digest = pbkdf2_hmac("sha256", password.encode(), salt, 600_000)
+    return f"pbkdf2-sha256${salt.hex()}${digest.hex()}"
+
+
+def _password_verify(password, encoded):
+    import re
+    from hashlib import pbkdf2_hmac
+    from secrets import compare_digest
+
+    if not isinstance(password, str) or not 1 <= len(password) <= 1024 or not isinstance(encoded, str):
+        return False
+    match = re.fullmatch(r"pbkdf2-sha256\$([0-9a-f]{32})\$([0-9a-f]{64})", encoded)
+    if not match:
+        return False
+    salt, expected = match.groups()
+    digest = pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 600_000)
+    return compare_digest(digest, bytes.fromhex(expected))
+
+
+class _Upload:
+    _nexpro_type = "upload"
+
+    def __init__(self, name, content_type, content):
+        self.name = name
+        self.content_type = content_type
+        self.content = content
+
+
+def _parse_uploads(content_type, raw):
+    import re
+    from email import policy
+    from email.parser import BytesParser
+
+    if not isinstance(content_type, str) or not content_type.isascii() or "\r" in content_type or "\n" in content_type:
+        raise ValueError("Invalid multipart Content-Type.")
+    message = BytesParser(policy=policy.default).parsebytes(
+        b"Content-Type: " + content_type.encode("ascii") + b"\r\n\r\n" + raw,
+    )
+    if (message.get_content_type() != "multipart/form-data"
+            or not message.is_multipart() or message.defects
+            or not re.fullmatch(r"[A-Za-z0-9'()+_,./:=? -]{1,70}", message.get_boundary() or "")):
+        raise ValueError("Invalid multipart body.")
+    fields, uploads = {}, {}
+    for index, part in enumerate(message.iter_parts()):
+        if (index >= 32 or part.is_multipart() or part.defects
+                or part.get_content_disposition() != "form-data"
+                or part.get("Content-Transfer-Encoding") not in (None, "binary", "8bit")):
+            raise ValueError("Invalid multipart part.")
+        key = part.get_param("name", header="content-disposition")
+        if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", key):
+            raise ValueError("Invalid multipart field name.")
+        value = part.get_payload(decode=True)
+        if not isinstance(value, bytes):
+            raise ValueError("Invalid multipart payload.")
+        name = part.get_filename()
+        if name is None:
+            fields.setdefault(key, []).append(value.decode("utf-8"))
+        else:
+            uploads.setdefault(key, []).append(_Upload(name, part.get_content_type(), value))
+    return fields, uploads
+
+
+def _upload_info(handle):
+    if not isinstance(handle, _Upload):
+        raise TypeError("Expected an upload handle.")
+    return {"name": handle.name, "content_type": handle.content_type, "size": len(handle.content)}
+
+
+def _exclusive_bytes(path, content):
+    # Publish a fully written file without replacing an existing destination.
+    import os
+    from tempfile import NamedTemporaryFile
+
+    destination = _host_path(path)
+    if (_HOST.get()[0] / path).is_symlink():
+        raise FileExistsError(path)
+    temporary = None
+    try:
+        with NamedTemporaryFile(dir=destination.parent, delete=False) as file:
+            temporary = Path(file.name)
+            file.write(content)
+        os.link(temporary, destination)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    return len(content)
+
+
+@_io_error
+def _upload_save(handle, destination):
+    _upload_info(handle)
+    return _exclusive_bytes(destination, handle.content)
+
+
+@_io_error
+def _file_remove(name):
+    _host_path(name)
+    path = _HOST.get()[0] / name
+    path.unlink()
+
+
+@_io_error
+def _download(url, destination, timeout=5):
+    _host_path(destination)
+    result = _http_request("GET", url, None, None, timeout)
+    if result["status"] != 200:
+        raise _CodedError("download_status", f"Expected HTTP 200, received {result['status']}.")
+    return _exclusive_bytes(destination, bytes(result["bytes"]))
+
+
+@_io_error
+def _file_attachment(name, filename):
+    import re
+
+    if not isinstance(filename, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,100}", filename):
+        raise ValueError("Use a simple download filename.")
+    with _host_path(name).open("rb") as file:
+        data = file.read(_HTTP_LIMIT + 1)
+    if len(data) > _HTTP_LIMIT:
+        return _http_json({"error": "attachment_too_large"}, 413)
+    result = _Response(data, 200, "application/octet-stream")
+    result.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return result
+
+
+HOST_MODULES["std/http"].update({"cookie": _set_response_cookie, "attachment": _file_attachment})
+HOST_MODULES["std/stream_file"]["remove"] = _file_remove
+HOST_MODULES["std/net"]["download"] = _download
+HOST_MODULES["std/session"] = {
+    "store": _SessionStore, "create": _session_create, "get": _session_get,
+    "remove": _session_remove, "verify_csrf": _session_verify,
+    "hash_password": _password_hash, "verify_password": _password_verify,
+}
+HOST_MODULES["std/upload"] = {"info": _upload_info, "save": _upload_save}

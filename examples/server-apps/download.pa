@@ -1,0 +1,8 @@
+import "std/net" as net
+import "std/system" as system
+
+args = system.args()
+if len(args) != 2
+    throw "usage", "Pass a URL and a new filename."
+end
+say net.download(args[0], args[1])

@@ -16,6 +16,8 @@ Use operating-system isolation for running code from outside your trust
 boundary. The public Playground gives programs browser-supplied input and
 supports template rendering and in-process HTTP dispatch.
 
+The [server application reference](server-apps.md) describes downloads, multipart requests, sessions, and test utilities.
+
 ## Files and paths
 
 | Module | Operation | Behavior |

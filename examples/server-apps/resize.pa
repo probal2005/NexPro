@@ -1,0 +1,9 @@
+import "std/vision" as vision
+import "std/system" as system
+import "std/json" as json
+
+args = system.args()
+if len(args) != 2
+    throw "usage", "Pass input and output image paths."
+end
+say json.stringify(vision.resize_image(args[0], args[1], 320, 240))

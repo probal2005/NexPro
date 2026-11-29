@@ -1,5 +1,11 @@
 # Upgrade NexPro
 
+## Upgrade to NexPro 12.3
+
+See the [server API](server-apps.md) for request context, cookies, sessions,
+file transfers, and test helpers. Recompile applications that use the new
+modules. Install the optional vision extra for image operations.
+
 ## Upgrade to NexPro 11.6
 
 Use [std/css](css.md) to generate stylesheets and link them through the

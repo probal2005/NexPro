@@ -1,0 +1,127 @@
+import "std/http" as http
+import "std/ndbc" as db
+import "std/session" as session
+import "std/forms" as forms
+import "std/html" as html
+import "std/log" as log
+import "std/dict" as dictionaries
+import "accounts.pa" as accounts
+
+connection = db.connect("sqlite", "admin.sqlite")
+accounts_data = accounts.Accounts(connection)
+accounts_data.bootstrap()
+sessions = session.store(900)
+unknown_hash = session.hash_password("A dummy verifier for unknown accounts.")
+
+function token(request)
+    return get(request["cookies"], "nexpro_session", null)
+end
+
+function fields(request)
+    if request["json"] != null
+        return request["json"]
+    end
+    return {name: values[0] for [name, values] in dictionaries.items(request["form"]) if len(values) == 1}
+end
+
+function auth_form(path: string, label: string) -> html_node
+    return html.element("form", {"action": path, "method": "post"}, [
+        html.element("h2", null, label),
+        html.element("label", null, ["Email ", html.element("input", {"name": "email", "type": "email", "required": true}, null)]),
+        html.element("label", null, ["Password ", html.element("input", {"name": "password", "type": "password", "required": true}, null)]),
+        html.element("button", {"type": "submit"}, label)
+    ])
+end
+
+function field_values(request)
+    values = fields(request)
+    if type_of(values) != "dictionary"
+        return {"ok": false, "errors": {"request": "Expected an object."}}
+    end
+    validated = forms.validate(values, {"email": {"type": "email", "required": true, "max": 180}})
+    password = get(values, "password", null)
+    if type_of(password) != "string" or len(password) < 12 or len(password) > 128
+        validated["errors"]["password"] = "Use 12 to 128 characters."
+        validated["ok"] = false
+    else
+        validated["values"]["password"] = password
+    end
+    return validated
+end
+
+function page(request)
+    return http.html(html.document("NexPro accounts", [
+        html.element("h1", null, "NexPro accounts"), auth_form("/signup", "Sign up"), auth_form("/login", "Sign in"),
+        html.element("p", null, html.element("a", {"href": "/admin"}, "Open admin area"))
+    ]))
+end
+
+function signup(request)
+    checked = field_values(request)
+    if not checked["ok"]
+        return http.json({"errors": checked["errors"]}, 422)
+    end
+    values = checked["values"]
+    if not accounts_data.signup(lower(values["email"]), values["password"])
+        return http.json({"message": "Account already exists."}, 409)
+    end
+    return http.json({"message": "Member account created."}, 201)
+end
+
+function login(request)
+    checked = field_values(request)
+    if not checked["ok"]
+        return http.json({"message": "Invalid email or password."}, 401)
+    end
+    values = checked["values"]
+    user = accounts_data.lookup(lower(values["email"]))
+    password_hash = unknown_hash
+    if user != null
+        password_hash = user["password"]
+    end
+    if not session.verify_password(values["password"], password_hash) or user == null
+        log.write("warning", "Login rejected")
+        return http.json({"message": "Invalid email or password."}, 401)
+    end
+    session.remove(sessions, token(request))
+    issued = session.create(sessions, {"email": user["email"], "role": user["role"]})
+    return http.cookie(http.json({"message": "Signed in.", "csrf": issued["csrf"]}), "nexpro_session", issued["token"], 900)
+end
+
+function admin(request)
+    current = session.get(sessions, token(request))
+    if current == null
+        return http.json({"message": "Sign in first."}, 401)
+    end
+    if current["data"]["role"] != "admin"
+        return http.json({"message": "Admin role required."}, 403)
+    end
+    return http.html(html.document("Admin area", [
+        html.element("h1", null, "Admin area"), html.element("p", null, current["data"]["email"]),
+        html.element("form", {"action": "/logout", "method": "post"}, [
+            html.element("input", {"name": "csrf", "type": "hidden", "value": current["csrf"]}, null),
+            html.element("button", {"type": "submit"}, "Sign out")
+        ])
+    ]))
+end
+
+function logout(request)
+    values = fields(request)
+    if type_of(values) != "dictionary" or not session.verify_csrf(sessions, token(request), get(values, "csrf", null))
+        return http.json({"message": "Invalid session or CSRF token."}, 403)
+    end
+    session.remove(sessions, token(request))
+    return http.cookie(http.json({"message": "Signed out."}), "nexpro_session", "", 0)
+end
+
+app = http.app()
+http.route(app, "GET", "/", page)
+http.route(app, "POST", "/signup", signup)
+http.route(app, "POST", "/login", login)
+http.route(app, "GET", "/admin", admin)
+http.route(app, "POST", "/logout", logout)
+try
+    http.serve(app, 0)
+finally
+    db.close(connection)
+end

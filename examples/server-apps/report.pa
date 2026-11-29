@@ -1,0 +1,13 @@
+import "std/json" as json
+import "std/html" as html
+import "std/list" as lists
+
+function to_row(item: dictionary) -> list
+    return [item["name"], item["total"]]
+end
+
+items = json.parse(input())
+rows = lists.map(items, to_row)
+say html.document("Order report", html.element("main", null, [
+    html.element("h1", null, "Order report"), html.table("Orders", ["Name", "Total"], rows)
+]))

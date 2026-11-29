@@ -1,0 +1,4 @@
+import "std/html" as html
+import "std/json" as json
+
+say json.stringify(html.image_sources(input()))

@@ -4,6 +4,13 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v12.3.0
+
+- Added math and bit operations, text and JSON utilities, and an HTML image-link extractor.
+- Added bounded downloads and attachments, URL form validation, sessions, CSRF verification, and multipart uploads.
+- Added image resizing, structured logging, fixtures, and test doubles.
+- Added server application examples and seven English course lessons.
+
 ## v11.6.0
 
 - Added std/css for style rules, native nesting, media and support queries, and keyframes.

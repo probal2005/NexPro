@@ -66,4 +66,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install pytest '.[vision]'
-      - run: python -m pytest -q tests/test_application_runtime.py -k face_adapter
+      - run: python -m pytest -q tests/test_application_runtime.py tests/test_server_apps.py -k 'face_adapter or resize_image'
