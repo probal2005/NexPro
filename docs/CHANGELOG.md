@@ -4,6 +4,12 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v11.6.0
+
+- Added std/css for style rules, native nesting, media and support queries, and keyframes.
+- Added fourteen generated pages and six English lessons on the cascade, responsive layout, styling and motion.
+- Verified standalone compiler parity, computed browser styles, forms, counters and reduced motion.
+
 ## v11.0.1
 
 - Aligned class method resolution and assignment diagnostics in both execution modes.

@@ -170,6 +170,8 @@ def bind(actual, expected, bindings):
 
 
 _STANDARD_RETURNS = {
+    "std/css": {"rule": "css_rule", "stylesheet": "string", "media": "css_rule",
+                "supports": "css_rule", "frame": "css_rule", "keyframes": "css_rule"},
     "std/html": {"element": "html_node", "fragment": "html_node", "table": "html_node",
                  "document": "string", "render": "string", "escape": "string", "unescape": "string",
                  "asset": "string", "encode_component": "string"},

@@ -1,0 +1,124 @@
+import "components.pa" as ui
+import "styles.pa" as styles
+import "std/dom" as dom
+import "std/file" as files
+import "std/html" as html
+
+function save(name: string, text: string)
+    file = files.open(name, "w")
+    try
+        files.write(file, text)
+    finally
+        files.close(file)
+    end
+end
+
+function page(path: string, title: string, summary: string, body: list)
+    save(path + ".html", ui.document(title, summary, body))
+end
+
+projects = [
+    ["profile", "Developer Profile Card", "Spacing, font hierarchy and image styling."],
+    ["documentation", "Documentation Page", "Selectors, combinators, cascade and specificity."],
+    ["portfolio", "Student Portfolio", "A project grid and a custom-property theme."],
+    ["registration", "Registration Page", "Keyboard focus and browser form feedback."],
+    ["team", "Meet the Team", "A fluid grid of people and roles."],
+    ["tribute", "Tribute Page", "Readable typography and a simple timeline."],
+    ["layout", "Web Page Layout", "Header, content and a sidebar."],
+    ["contact", "Contact Page", "A narrow, accessible contact form."],
+    ["browser", "Browser Window Mockup", "A positioned toolbar around a content panel."],
+    ["newsletter", "Email Newsletter Preview", "A single-column web preview of a bulletin."],
+    ["cafe", "Responsive Café", "A menu and opening hours on small and large screens."],
+    ["magazine", "Digital Magazine", "Counters, columns and logical spacing."],
+    ["logo", "NexPro Logo Styling", "The existing NexPro mark with a motion-aware entrance."]
+]
+
+save("course.css", styles.stylesheet())
+save("runtime.js", dom.runtime())
+page("index", "Course Welcome Page", "Learn CSS by inspecting pages and stylesheets generated from NexPro.", [
+    ui.e("div", {"class": "grid"}, [
+        ui.e("a", {"class": "project", "href": item[0] + ".html"}, [
+            ui.e("strong", null, item[1]), ui.e("span", null, item[2])
+        ]) for item in projects
+    ])
+])
+
+logo = ui.e("img", {"src": "icon.png", "alt": "NexPro logo", "width": 100, "height": 100}, null)
+page("profile", "Developer Profile Card", "A compact component with responsive spacing, fonts and image sizing.", [
+    ui.e("article", {"class": "profile panel"}, [logo, ui.e("div", null, [
+        ui.e("h2", null, "Riya Sen"), ui.e("p", null, "Student developer · Data tools and web reports"),
+        ui.link("portfolio.html", "See Riya’s portfolio")
+    ])])
+])
+page("documentation", "Documentation Page", "Inspect the cascade and compare the text colors produced by three competing selectors.", [
+    ui.e("div", {"class": "sample inherited panel"}, [
+        ui.e("h2", null, "Inherited heading color"),
+        ui.e("p", {"class": "demo-message", "id": "specificity-winner"}, "This paragraph is styled by an ID selector."),
+        ui.e("p", {"class": "demo-message"}, "This paragraph is styled by a compound selector."),
+        ui.e("p", {"data-example": "child"}, "This paragraph is styled by a child selector.")
+    ]),
+    ui.quiz("Which selector sets the first paragraph’s color?", "The ID selector wins because it has higher specificity.")
+])
+page("portfolio", "Student Portfolio", "Three projects from a student learning data validation and web design.", [
+    ui.cards([["Supplier report", "Reconcile supplier records and publish a table."],
+        ["Café menu", "Use a responsive grid to present opening hours."],
+        ["Course guide", "Build structured navigation and style its links."]]),
+    ui.e("section", {"class": "theme-panel panel"}, [ui.e("h2", null, "Design notes"),
+        ui.e("p", null, "The portfolio uses a scoped set of custom properties for this dark panel.")])
+])
+page("registration", "Registration Page", "Try the form with a keyboard and check the browser’s required-field feedback.", [
+    ui.form("", "Register", [ui.e("label", null, ["Track", ui.e("select", {"name": "track"}, [
+        ui.e("option", {"value": "layout"}, "Responsive layout"), ui.e("option", {"value": "forms"}, "Styled forms")
+    ])])])
+])
+page("team", "Meet the Team", "Three roles behind a student web project.", [
+    ui.cards([["Mira · Research", "Tests the site with learners."],
+        ["Arif · Development", "Maintains the .pa sources."],
+        ["Nila · Content", "Writes examples and checks the course material."]])
+])
+page("tribute", "Tribute to Ada Lovelace", "A short reading page about Ada Lovelace’s work on the Analytical Engine.", [
+    ui.e("article", {"class": "panel"}, [ui.e("h2", null, "Computing beyond arithmetic"),
+        ui.e("ol", null, [ui.e("li", null, "1815 · Born in London."),
+            ui.e("li", null, "1843 · Published notes on the Analytical Engine."),
+            ui.e("li", null, "Her notes described an algorithm for Bernoulli numbers.")])])
+])
+page("layout", "Web Page Layout", "A content area and sidebar that stack on narrow screens.", [
+    ui.e("div", {"class": "split"}, [
+        ui.e("article", {"class": "banner"}, [ui.e("h2", null, "Reading room"), ui.e("p", null, "New articles and project notes every Thursday.")]),
+        ui.e("aside", {"class": "panel"}, [ui.e("h2", null, "Topics"), ui.e("ul", null, [
+            ui.e("li", null, ui.link("documentation.html", "Selectors")), ui.e("li", null, ui.link("magazine.html", "Columns"))
+        ])])
+    ])
+])
+page("contact", "Contact Page", "A local form demo with clear labels and feedback.", [
+    ui.form("", "Check message", [ui.e("label", null, ["Message", ui.e("textarea",
+        {"name": "message", "rows": 4, "required": true}, "")])])
+])
+page("browser", "Browser Window Mockup", "A generic browser illustration built from semantic elements and CSS positioning.", [
+    ui.e("figure", {"class": "browser-frame"}, [
+        ui.e("div", {"class": "browser-bar"}, "nexpro.local / field-guide"),
+        ui.e("section", null, [ui.e("h2", null, "Field guide"), ui.link("documentation.html", "Explore the guide")])
+    ])
+])
+page("newsletter", "Email Newsletter Preview", "Read the course bulletin as a narrow web layout.", [
+    ui.e("article", {"class": "panel newsletter"}, [ui.e("h2", null, "This week in NexPro"),
+        ui.e("p", null, "Build a café menu with media queries and flexible columns."),
+        ui.e("p", null, ui.link("cafe.html", "Open the café example"))])
+])
+page("cafe", "Responsive Café", "A small café menu with a single-column phone layout and a split layout on larger screens.", [
+    ui.e("div", {"class": "split cafe"}, [
+        ui.e("div", {"class": "panel"}, html.table("Menu", ["Item", "Price"], [["Filter coffee", "$3"], ["Orange cake", "$4"], ["Mint tea", "$3"]])),
+        ui.e("aside", {"class": "panel"}, [ui.e("h2", null, "Opening hours"), ui.e("p", null, "Wednesday–Sunday · 09:00–17:00")])
+    ]),
+    ui.quiz("When does the café layout split into two columns?", "The layout uses two columns at a viewport width of at least 38rem.")
+])
+page("magazine", "Digital Magazine", "Read a bilingual issue laid out with CSS columns and numbered stories.", [
+    ui.e("div", {"class": "magazine"}, [
+        ui.e("article", null, [ui.e("h2", null, "Market notes"), ui.e("p", null, "Local stalls reopen at dawn, with tea, fresh fruit and baked bread.")]),
+        ui.e("article", {"lang": "bn"}, [ui.e("h2", null, "শহরের পাঠাগার"), ui.e("p", null, "শুক্রবার পাঠাগারে নতুন বই পড়ার আয়োজন হবে।")]),
+        ui.e("article", null, [ui.e("h2", null, "Design notebook"), ui.e("p", null, "Logical spacing follows the document’s writing direction.")])
+    ])
+])
+page("logo", "NexPro Logo Styling", "A short CSS animation presents the existing NexPro mark and respects reduced-motion preferences.", [
+    ui.e("section", {"class": "logo panel"}, [logo, ui.e("h2", null, "NexPro")])
+])

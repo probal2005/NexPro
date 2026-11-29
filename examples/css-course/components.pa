@@ -1,0 +1,51 @@
+import "std/html" as html
+import "std/dom" as dom
+import "std/dict" as dictionaries
+
+export e, link, document, cards, form, quiz
+
+function e(tag, attributes, children) -> html_node
+    return html.element(tag, attributes, children)
+end
+
+function link(path: string, title: string) -> html_node
+    return e("a", {"href": path}, title)
+end
+
+function document(title: string, summary: string, body: list) -> string
+    header = e("header", {"class": "masthead"}, e("div", {"class": "shell"}, [
+        e("a", {"class": "brand", "href": "index.html"}, [
+            e("img", {"src": "icon.png", "alt": "", "width": 29, "height": 29}, null), "NexPro CSS"
+        ]),
+        e("nav", {"aria-label": "Main navigation"}, [
+            link("index.html", "Projects"), link("documentation.html", "Selectors"), link("cafe.html", "Responsive layout")
+        ])
+    ]))
+    return html.document(title, [
+        header,
+        e("main", {"class": "shell"}, [e("h1", null, title), e("p", {"class": "lead"}, summary), body]),
+        e("footer", {"class": "shell"}, "Generated from NexPro .pa source")
+    ], {"styles": ["course.css"], "runtime": "runtime.js", "favicon": "icon.png", "description": summary})
+end
+
+function cards(entries: list) -> html_node
+    return e("div", {"class": "grid"}, [
+        e("article", {"class": "panel"}, [e("h2", null, entry[0]), e("p", null, entry[1])]) for entry in entries
+    ])
+end
+
+function form(action: string, label: string, extra: list) -> html_node
+    attributes = dictionaries.merge({"class": "form panel"},
+        dom.on("submit", [dom.action("text", "#result", "Input accepted for this demo.")]))
+    return e("form", attributes, [
+        e("label", null, ["Name", e("input", {"name": "name", "type": "text", "autocomplete": "name", "required": true}, null)]),
+        e("label", null, ["Email", e("input", {"name": "email", "type": "email", "autocomplete": "email", "required": true}, null)]),
+        extra,
+        e("button", {"class": "button", "type": "submit"}, label),
+        e("output", {"id": "result", "aria-live": "polite"}, action)
+    ])
+end
+
+function quiz(question: string, answer: string) -> html_node
+    return e("details", null, [e("summary", null, question), e("p", null, answer)])
+end

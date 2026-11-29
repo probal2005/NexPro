@@ -14,7 +14,7 @@ declarations, or use the same program from a terminal or as standalone Python.
 
 ## Learn NexPro
 
-Follow the [90-lesson Learn NexPro 11.0 course](learn%20nexpro/README.md) from
+Follow the [96-lesson Learn NexPro 11.6 course](learn%20nexpro/README.md) from
 your first `.pa` program to a local API and demand forecast. Use the
 [language inventory](learn%20nexpro/language-inventory.md) as a reference
 and the [advanced project lab](learn%20nexpro/advanced-project-lab.md) for practice.
@@ -61,6 +61,12 @@ Build dataframes, train a model, and write a PNG from a NexPro program.
 [Run Demand Forecast](examples/demand-forecast/README.md) ·
 [Install optional adapters](docs/python-interop.md)
 
+## CSS projects
+
+Generate responsive stylesheets from NexPro and pair them with structured
+HTML. The course gallery includes fourteen pages built from shared NexPro
+source. [CSS API](docs/css.md) · [Live gallery](https://nexpro-playground.vercel.app/examples/css-course/)
+
 ## Web platform
 
 Generate semantic HTML, accessible tables and interactive forms from NexPro.
@@ -90,11 +96,11 @@ or attach imported sibling `.pa` files. Select **Stop** to interrupt a running p
 ### Install the CLI
 
 Use Python 3.11 or later. Download the wheel from the
-[11.0.1 release](https://github.com/probal2005/NexPro/releases/tag/v11.0.1),
+[11.6.0 release](https://github.com/probal2005/NexPro/releases/tag/v11.6.0),
 then run these commands from your download directory.
 
 ```sh
-python -m pip install ./nexpro-11.0.1-py3-none-any.whl
+python -m pip install ./nexpro-11.6.0-py3-none-any.whl
 nexpro version
 ```
 

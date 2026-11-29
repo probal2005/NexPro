@@ -7,9 +7,9 @@ file and its project using the installed NexPro CLI.
 
 1. Install the NexPro CLI with Python 3.11 or later. See the
    [CLI installation guide](https://github.com/probal2005/NexPro/blob/main/docs/HELP.md).
-2. Download `nexpro-11.0.1.vsix` from the
-   [NexPro 11.0.1 release](https://github.com/probal2005/NexPro/releases/tag/v11.0.1).
-3. Run `code --install-extension nexpro-11.0.1.vsix`, or choose
+2. Download `nexpro-11.6.0.vsix` from the
+   [NexPro 11.6.0 release](https://github.com/probal2005/NexPro/releases/tag/v11.6.0).
+3. Run `code --install-extension nexpro-11.6.0.vsix`, or choose
    **Extensions → … → Install from VSIX…**.
 
 Open a `.pa` file and select **NexPro: Check Syntax** from the Command Palette.

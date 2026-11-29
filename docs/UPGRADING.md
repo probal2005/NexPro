@@ -1,5 +1,11 @@
 # Upgrade NexPro
 
+## Upgrade to NexPro 11.6
+
+Use [std/css](css.md) to generate stylesheets and link them through the
+existing HTML document API. Recompile applications that import the new
+module to embed its implementation in standalone Python.
+
 ## Upgrade to NexPro 11.0.1
 
 Recompile applications for consistent name resolution and assignment source

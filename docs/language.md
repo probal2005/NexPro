@@ -5,6 +5,8 @@ UTF-8 text, typically saved with a `.pa` extension.
 
 For the HTML value type, forms, and browser actions, see the [web platform](web-platform.md).
 
+The [CSS API](css.md) generates stylesheets from NexPro programs.
+
 ## Source text and values
 
 - Names and keywords are case-sensitive. A name starts with a letter or

@@ -1,6 +1,6 @@
 # Learn NexPro
 
-Learn NexPro 11.0 in 90 numbered lessons, from your first program to a
+Learn NexPro 11.6 in 96 numbered lessons, from your first program to a
 SQLite-backed API and a local demand forecast. Start at lesson 01 or jump to the language, data, and API
 topics that fit your project.
 
@@ -150,6 +150,15 @@ Use the [advanced project lab](advanced-project-lab.md) to practice with ten liv
 88. [DOM selection, events, and Web APIs](88-dom-events-and-web-apis.md)
 89. [Audio, video, and the media DOM](89-audio-and-video.md)
 90. [Publish and verify a NexPro web project](90-web-platform-capstone.md)
+
+## CSS in NexPro 11.6
+
+91. [CSS rules and properties](91-css-rules.md)
+92. [Selectors, combinators, and specificity](92-css-selectors.md)
+93. [Styling images, text, tables, and forms](93-css-elements.md)
+94. [Responsive layout and nesting](94-css-responsive.md)
+95. [Conditional CSS, counters, and logical layout](95-css-conditional.md)
+96. [Themes, transforms, and accessible motion](96-css-motion.md)
 
 ## References
 

@@ -4,6 +4,8 @@ NexPro 11.0 can generate complete HTML documents and make interactive pages
 from `.pa` source. Use the local interpreter or compiled Python to run a web
 server. Static output can be hosted on any web server.
 
+Use [std/css](css.md) to generate stylesheets from NexPro.
+
 ## Documents, elements, and attributes
 
 Import `std/html`. Use `element(tag, attributes, children)` to build an

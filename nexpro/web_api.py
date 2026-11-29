@@ -1,6 +1,7 @@
 """HTML documents and a declarative browser API for NexPro programs."""
 
 import json
+import math
 import re
 from html import escape, unescape
 from pathlib import Path
@@ -309,4 +310,141 @@ WEB_MODULES = {
     "std/forms": {"validate": _forms_validate},
     "std/dom": {"on": _dom_on, "action": _dom_action, "request_json": _dom_request, "runtime": _dom_runtime},
     "std/media": {"element": _media_element},
+}
+
+
+# Stylesheets
+
+_CSS_PROPERTY = re.compile(r"(?:--[A-Za-z_][A-Za-z0-9_-]*|-?[a-z][a-z0-9-]*)\Z")
+_CSS_IDENTIFIER = re.compile(r"-?[A-Za-z_][A-Za-z0-9_-]*\Z")
+
+
+class _CssRule:
+    _nexpro_type = "css_rule"
+
+    def __init__(self, heading, declarations=(), children=()):
+        self.heading = heading
+        self.declarations = declarations
+        self.children = children
+
+    def render(self, depth=0):
+        indent = "  " * depth
+        declarations = [f"{indent}  {name}: {value};" for name, value in self.declarations]
+        children = [child.render(depth + 1) for child in self.children]
+        return "\n".join([f"{indent}{self.heading} {{", *declarations, *children, f"{indent}}}"])
+
+
+def _css_component(text):
+    # Check component boundaries. The browser interprets the CSS grammar.
+    if not isinstance(text, str) or not text.strip():
+        raise TypeError("A CSS component requires nonempty text.")
+    if any(char in text for char in "{};\\\x00\r\n") or "/*" in text or "*/" in text:
+        raise _CodedError("invalid_css", "CSS components must not introduce rule boundaries.")
+    pairs = {")": "(", "]": "["}
+    opened = []
+    quoted = None
+    for char in text:
+        if quoted:
+            if char == quoted:
+                quoted = None
+        elif char in ("'", '"'):
+            quoted = char
+        elif char in "([":
+            opened.append(char)
+        elif char in pairs and (not opened or opened.pop() != pairs[char]):
+            raise _CodedError("invalid_css", "Unbalanced CSS component.")
+    if quoted or opened:
+        raise _CodedError("invalid_css", "Unbalanced CSS component.")
+    return text.strip()
+
+
+def _css_declarations(values):
+    if not isinstance(values, dict):
+        raise TypeError("CSS declarations require a property dictionary.")
+    result = []
+    for name, value in values.items():
+        if not isinstance(name, str) or not _CSS_PROPERTY.fullmatch(name):
+            raise _CodedError("invalid_css", f"Invalid CSS property '{name}'.")
+        if type(value) in (int, float):
+            if type(value) is float and not math.isfinite(value):
+                raise _CodedError("invalid_css", "CSS numbers must be finite.")
+            value = str(value)
+        result.append((name, _css_component(value)))
+    return tuple(result)
+
+
+def _css_rules(rules, allowed):
+    if not isinstance(rules, list) or any(type(rule) is not allowed for rule in rules):
+        raise TypeError("Expected a list of stylesheet rules.")
+    return tuple(rules)
+
+
+class _CssStyle(_CssRule):
+    pass
+
+
+class _CssGroup(_CssRule):
+    pass
+
+
+class _CssFrame(_CssRule):
+    pass
+
+
+class _CssAnimation(_CssRule):
+    pass
+
+
+def _css_rule(selector, declarations, nested=None):
+    selector = _css_component(selector)
+    if selector.startswith("@"):
+        raise _CodedError("invalid_css", "Use a stylesheet group for CSS at-rules.")
+    children = () if nested is None else _css_rules(nested, _CssStyle)
+    if any(not child.heading.startswith("&") for child in children):
+        raise _CodedError("invalid_css", "A nested rule must start with &.")
+    return _CssStyle(selector, _css_declarations(declarations), children)
+
+
+def _css_group(kind, condition, rules):
+    if not isinstance(rules, list) or any(type(rule) not in (_CssStyle, _CssGroup, _CssAnimation) for rule in rules):
+        raise TypeError("Expected stylesheet rules inside the conditional group.")
+    if any(isinstance(rule, _CssStyle) and rule.heading.startswith("&") for rule in rules):
+        raise _CodedError("invalid_css", "An & selector requires a parent style rule.")
+    return _CssGroup(f"@{kind} {_css_component(condition)}", children=tuple(rules))
+
+
+def _css_media(query, rules):
+    return _css_group("media", query, rules)
+
+
+def _css_supports(condition, rules):
+    return _css_group("supports", condition, rules)
+
+
+def _css_frame(offset, declarations):
+    position = _css_component(offset)
+    if position not in ("from", "to") and (
+            not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?%", position) or float(position[:-1]) > 100):
+        raise _CodedError("invalid_css", "Keyframe positions use from, to, or 0–100%.")
+    return _CssFrame(position, _css_declarations(declarations))
+
+
+def _css_keyframes(name, frames):
+    if not isinstance(name, str) or not _CSS_IDENTIFIER.fullmatch(name):
+        raise _CodedError("invalid_css", "Use a CSS identifier for the animation name.")
+    return _CssAnimation(f"@keyframes {name}", children=_css_rules(frames, _CssFrame))
+
+
+def _css_stylesheet(rules):
+    if not isinstance(rules, list) or any(type(rule) not in (_CssStyle, _CssGroup, _CssAnimation) for rule in rules):
+        raise TypeError("A stylesheet needs a list of rules, groups, or animations.")
+    if any(isinstance(rule, _CssStyle) and rule.heading.startswith("&") for rule in rules):
+        raise _CodedError("invalid_css", "An & selector requires a parent style rule.")
+    return "\n\n".join(rule.render() for rule in rules) + ("\n" if rules else "")
+
+
+WEB_MODULES["std/css"] = {
+    "rule": _css_rule, "stylesheet": _css_stylesheet,
+    "media": _css_media, "supports": _css_supports,
+    "frame": _css_frame, "keyframes": _css_keyframes,
 }
