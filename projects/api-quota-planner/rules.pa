@@ -1,0 +1,39 @@
+export report
+
+function report(data) -> dictionary
+    if type_of(data) != "dictionary"
+        throw "invalid_input", "Provide a JSON object."
+    end
+    limit = data?["limit"]
+    requests = data?["requests"]
+    if type_of(limit) != "integer" or limit < 1 or limit > 100 or type_of(requests) != "list" or len(requests) > 100
+        throw "invalid_input", "Provide a limit from 1 to 100 and up to 100 requests."
+    end
+    window_end = 0
+    previous = -1
+    accepted = 0
+    count = 0
+    decisions = []
+    for request in requests
+        if type_of(request) != "dictionary"
+            throw "invalid_input", "Each request must be an object."
+        end
+        second = request?["second"]
+        if type_of(second) != "integer" or second < 0 or second >= 86400 or second < previous
+            throw "invalid_input", "Provide nondecreasing request seconds within one day."
+        end
+        previous = second
+        if second >= window_end
+            window_end = second - second % 60 + 60
+            count = 0
+        end
+        if count < limit
+            count = count + 1
+            accepted = accepted + 1
+            append(decisions, {"second": second, "status": 200, "remaining": limit - count, "retry_after": 0})
+        else
+            append(decisions, {"second": second, "status": 429, "remaining": 0, "retry_after": window_end - second})
+        end
+    end
+    return {"accepted": accepted, "rejected": len(requests) - accepted, "decisions": decisions}
+end

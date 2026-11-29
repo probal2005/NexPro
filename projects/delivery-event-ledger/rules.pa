@@ -1,0 +1,47 @@
+export report
+
+function short_text(value) -> boolean
+    return type_of(value) == "string" and trim(value) != "" and len(value) <= 64
+end
+
+function report(data) -> dictionary
+    if type_of(data) != "dictionary"
+        throw "invalid_input", "Provide a JSON object."
+    end
+    events = data?["events"]
+    if type_of(events) != "list" or len(events) > 100
+        throw "invalid_input", "Provide up to 100 delivery events."
+    end
+    received = {}
+    processed = 0
+    retries = 0
+    conflicts = 0
+    decisions = []
+    for event in events
+        if type_of(event) != "dictionary"
+            throw "invalid_input", "Each event must be an object."
+        end
+        id = event?["id"]
+        topic = event?["topic"]
+        reference = event?["reference"]
+        if not short_text(id) or not short_text(topic) or not short_text(reference)
+            throw "invalid_input", "Each event needs a short ID, topic, and reference."
+        end
+        id = trim(id)
+        payload = [trim(topic), trim(reference)]
+        existing = get(received, id, null)
+        if existing == null
+            received[id] = payload
+            processed = processed + 1
+            result = "processed"
+        elif existing[0] == payload[0] and existing[1] == payload[1]
+            retries = retries + 1
+            result = "retry"
+        else
+            conflicts = conflicts + 1
+            result = "conflict"
+        end
+        append(decisions, {"id": id, "result": result})
+    end
+    return {"processed": processed, "retries": retries, "conflicts": conflicts, "decisions": decisions}
+end

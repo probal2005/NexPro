@@ -51,8 +51,9 @@ for (const project of await readdir('projects', { withFileTypes: true })) {
   const sample = readme.match(/^```json\s*\n([\s\S]*?)\n```/m)?.[1];
   if (!title || !sample) throw new Error(`Project name or sample missing in ${folder}/README.md`);
   const modules = {};
-  for (const name of await readdir(folder)) {
-    if (name.endsWith('.pa') && name !== 'main.pa' && !name.startsWith('test_')) {
+  const files = await readdir(folder);
+  for (const name of files) {
+    if (name.endsWith('.pa') && name !== 'main.pa' && name !== 'server.pa' && !name.startsWith('test_')) {
       modules[name] = await readFile(`${folder}/${name}`, 'utf8');
     }
   }
@@ -76,7 +77,9 @@ for (const project of await readdir('projects', { withFileTypes: true })) {
     await writeFile(`dist/${folder}/preview.html`, runNexPro('examples/web-portfolio/render.pa', [], input));
   }
   if (Object.hasOwn(schemas, project.name)) {
-    const moduleDownloads = Object.keys(modules).map(name =>
+    const downloads = Object.keys(modules);
+    if (files.includes('server.pa')) downloads.push('server.pa');
+    const moduleDownloads = downloads.map(name =>
       `<a href="/projects/${encodeURIComponent(project.name)}/${encodeURIComponent(name)}" download>Download ${escape(name)}</a>`
     ).join('\n      ');
     const page = demoTemplate
@@ -88,7 +91,7 @@ for (const project of await readdir('projects', { withFileTypes: true })) {
       .replaceAll('__PROJECT_DESCRIPTION__', () => escape(description));
     await writeFile(`dist/${folder}/index.html`, page);
     await cp(`${folder}/main.pa`, `dist/${folder}/main.pa`);
-    for (const name of Object.keys(modules)) await cp(`${folder}/${name}`, `dist/${folder}/${name}`);
+    for (const name of downloads) await cp(`${folder}/${name}`, `dist/${folder}/${name}`);
   }
   projectOptions.push(`<option value="project:${escape(project.name)}">${escape(title)}</option>`);
 }

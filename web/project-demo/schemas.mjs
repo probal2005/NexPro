@@ -7,6 +7,33 @@ const list = (label, itemName, item) => ({ type: 'list', label, itemName, item }
 const rows = (label, itemName, fields) => list(label, itemName, object(fields));
 
 export const schemas = {
+  'repair-ticket-api': object({
+    ticket: text('Ticket ID'),
+    actions: list('Actions in order', 'Action', text('Action (assign, repair, close, unassign, reopen)')),
+  }),
+  'library-renewal-api': object({
+    loan: text('Loan ID'), due: text('Due date (YYYY-MM-DD)'), as_of: text('Review date (YYYY-MM-DD)'),
+    renewals: number('Previous renewals', '1'), holds: number('Active holds', '1'),
+  }),
+  'parcel-tracking-api': object({
+    parcel: text('Parcel ID'),
+    scans: rows('Scans in arrival order', 'Scan', { id: text('Scan ID'), event: text('Event (received, in_transit, delivered)') }),
+  }),
+  'room-availability-api': object({
+    seats: number('Seats needed', '1', 1), start: number('Start (minutes from midnight)', '1'),
+    end: number('End (minutes from midnight)', '1'),
+    rooms: rows('Rooms', 'Room', { room: text('Room name'), seats: number('Room capacity', '1', 1) }),
+    bookings: rows('Existing bookings', 'Booking', {
+      room: text('Room name'), start: number('Booking start minute', '1'), end: number('Booking end minute', '1'),
+    }),
+  }),
+  'api-quota-planner': object({
+    limit: number('Requests allowed per minute', '1', 1),
+    requests: rows('Requests in arrival order', 'Request', { second: number('Seconds from midnight', '1') }),
+  }),
+  'delivery-event-ledger': object({
+    events: rows('Delivery events', 'Event', { id: text('Event ID'), topic: text('Topic'), reference: text('Reference') }),
+  }),
   'conference-schedule': object({
     sessions: rows('Sessions', 'Session', {
       title: text('Title'), speaker: text('Speaker'), track: text('Track'),

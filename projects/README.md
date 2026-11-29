@@ -99,3 +99,14 @@ Follow the [advanced project lab](../learn%20nexpro/advanced-project-lab.md) for
 | [Museum Exhibit Catalog](museum-catalog/) | Organize exhibit details and source links into browsable categories. | [Form](https://nexpro-playground.vercel.app/projects/museum-catalog/) · [Report](https://nexpro-playground.vercel.app/projects/museum-catalog/preview.html) |
 | [Energy Audit Dashboard](energy-audit-dashboard/) | Compare whole kWh against a monthly baseline and show a chart and table. | [Form](https://nexpro-playground.vercel.app/projects/energy-audit-dashboard/) · [Report](https://nexpro-playground.vercel.app/projects/energy-audit-dashboard/preview.html) |
 | [Community Event Signup Preview](community-signup/) | Validate a session time and group size against available seats. | [Form](https://nexpro-playground.vercel.app/projects/community-signup/) · [Report](https://nexpro-playground.vercel.app/projects/community-signup/preview.html) |
+
+## Local HTTP APIs and browser demos
+
+| Project | What it does | Live demo |
+| --- | --- | --- |
+| [Repair Ticket Workflow API](repair-ticket-api/) | Replay a repair ticket's state changes and flag actions that are out of order. | [Open](https://nexpro-playground.vercel.app/projects/repair-ticket-api/) |
+| [Library Loan Renewal API](library-renewal-api/) | Check a library renewal against overdue days, holds, and the renewal limit. | [Open](https://nexpro-playground.vercel.app/projects/library-renewal-api/) |
+| [Parcel Tracking Timeline API](parcel-tracking-api/) | Build a parcel timeline while filtering duplicate scans and rejecting invalid transitions. | [Open](https://nexpro-playground.vercel.app/projects/parcel-tracking-api/) |
+| [Room Availability API](room-availability-api/) | Find a room with enough seats and report conflicts for a proposed time slot. | [Open](https://nexpro-playground.vercel.app/projects/room-availability-api/) |
+| [API Quota Planner](api-quota-planner/) | Simulate a fixed-minute request quota and show when rejected requests can retry. | [Open](https://nexpro-playground.vercel.app/projects/api-quota-planner/) |
+| [Delivery Event Ledger API](delivery-event-ledger/) | Replay delivery events by ID and distinguish new events, retries, and conflicting reuse. | [Open](https://nexpro-playground.vercel.app/projects/delivery-event-ledger/) |

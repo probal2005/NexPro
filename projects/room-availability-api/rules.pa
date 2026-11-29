@@ -1,0 +1,61 @@
+export report
+
+function interval(start, finish) -> boolean
+    return type_of(start) == "integer" and type_of(finish) == "integer" and start >= 0 and start < finish and finish <= 1440
+end
+
+function report(data) -> dictionary
+    if type_of(data) != "dictionary"
+        throw "invalid_input", "Provide a JSON object."
+    end
+    seats = data?["seats"]
+    start = data?["start"]
+    finish = data?["end"]
+    rooms = data?["rooms"]
+    bookings = data?["bookings"]
+    if type_of(seats) != "integer" or seats < 1 or not interval(start, finish) or type_of(rooms) != "list" or len(rooms) > 100 or type_of(bookings) != "list" or len(bookings) > 100
+        throw "invalid_input", "Provide seats, a same-day interval, and up to 100 rooms and bookings."
+    end
+    capacity = {}
+    blocked = {}
+    for room in rooms
+        if type_of(room) != "dictionary"
+            throw "invalid_input", "Each room must be an object."
+        end
+        name = room?["room"]
+        size = room?["seats"]
+        if type_of(name) != "string" or trim(name) == "" or len(name) > 64 or type_of(size) != "integer" or size < 1
+            throw "invalid_input", "Each room needs a short name and positive capacity."
+        end
+        name = trim(name)
+        if get(capacity, name, null) != null
+            throw "invalid_input", "Room names must be unique."
+        end
+        capacity[name] = size
+    end
+    conflicts = []
+    for booking in bookings
+        if type_of(booking) != "dictionary"
+            throw "invalid_input", "Each booking must be an object."
+        end
+        name = booking?["room"]
+        booked_start = booking?["start"]
+        booked_end = booking?["end"]
+        if type_of(name) != "string" or get(capacity, trim(name), null) == null or not interval(booked_start, booked_end)
+            throw "invalid_input", "Each booking needs a listed room and a valid interval."
+        end
+        name = trim(name)
+        if capacity[name] >= seats and start < booked_end and booked_start < finish
+            blocked[name] = true
+            append(conflicts, {"room": name, "overlap_start": max([start, booked_start]), "overlap_end": min([finish, booked_end])})
+        end
+    end
+    available = []
+    for room in rooms
+        name = trim(room["room"])
+        if capacity[name] >= seats and not get(blocked, name, false)
+            append(available, {"room": name, "seats": capacity[name]})
+        end
+    end
+    return {"available": available, "conflicts": conflicts}
+end

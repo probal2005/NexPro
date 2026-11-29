@@ -1,6 +1,12 @@
 const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 });
 
 const metrics = {
+  'repair-ticket-api': [['Ticket status', 'status'], ['Accepted steps', 'accepted', 'good'], ['Rejected steps', 'rejected', 'warn']],
+  'library-renewal-api': [['Eligible to renew', 'eligible'], ['Due date', 'due'], ['Renewals used', 'renewals']],
+  'parcel-tracking-api': [['Parcel status', 'status'], ['Accepted scans', 'timeline', 'good'], ['Ignored scans', 'ignored', 'warn']],
+  'room-availability-api': [['Available rooms', 'available', 'good'], ['Overlapping bookings', 'conflicts', 'warn']],
+  'api-quota-planner': [['Accepted', 'accepted', 'good'], ['Rate limited', 'rejected', 'warn']],
+  'delivery-event-ledger': [['Processed', 'processed', 'good'], ['Retries', 'retries'], ['Conflicts', 'conflicts', 'warn']],
   'purchase-price-audit': [['Net variance', 'total_variance'], ['Price differences', 'differences'], ['Review issues', 'issues', 'warn']],
   'receivables-aging': [['Current balance', 'balances.current'], ['Overdue 1–30 days', 'balances.overdue', 'warn'], ['Overdue 31+ days', 'balances.over_30', 'warn']],
   'subscription-proration': [['Cycle charge', 'seat_charge'], ['Billing periods', 'segments']],

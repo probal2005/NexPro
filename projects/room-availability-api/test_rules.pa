@@ -1,0 +1,14 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.report(json.parse('{"seats":8,"start":600,"end":660,"rooms":[{"room":"Maple","seats":8},{"room":"Cedar","seats":12}],"bookings":[{"room":"Maple","start":570,"end":610},{"room":"Cedar","start":660,"end":720}]}'))) == json.stringify(json.parse('{"available":[{"room":"Cedar","seats":12}],"conflicts":[{"room":"Maple","overlap_start":600,"overlap_end":610}]}'))
+for input_json in ['{"seats":8,"start":660,"end":600,"rooms":[],"bookings":[]}', '[]']
+    caught = false
+    try
+        rules.report(json.parse(input_json))
+    catch (error)
+        assert error["code"] == "invalid_input"
+        caught = true
+    end
+    assert caught
+end

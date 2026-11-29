@@ -1,0 +1,14 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.report(json.parse('{"loan":"L-12","due":"2026-12-08","as_of":"2026-11-30","renewals":1,"holds":0}'))) == json.stringify(json.parse('{"loan":"L-12","eligible":true,"due":"2026-12-22","renewals":2,"reasons":[]}'))
+for input_json in ['{"loan":"L-12","due":"2026-02-30","as_of":"2026-11-30","renewals":1,"holds":0}', '[]']
+    caught = false
+    try
+        rules.report(json.parse(input_json))
+    catch (error)
+        assert error["code"] == "invalid_input"
+        caught = true
+    end
+    assert caught
+end

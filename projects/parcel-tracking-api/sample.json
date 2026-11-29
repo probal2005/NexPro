@@ -1,0 +1,21 @@
+{
+  "parcel": "P-901",
+  "scans": [
+    {
+      "id": "s1",
+      "event": "received"
+    },
+    {
+      "id": "s2",
+      "event": "in_transit"
+    },
+    {
+      "id": "s2",
+      "event": "in_transit"
+    },
+    {
+      "id": "s3",
+      "event": "delivered"
+    }
+  ]
+}

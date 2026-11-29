@@ -1,0 +1,14 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.report(json.parse('{"limit":2,"requests":[{"second":58},{"second":59},{"second":59},{"second":60}]}'))) == json.stringify(json.parse('{"accepted":3,"rejected":1,"decisions":[{"second":58,"status":200,"remaining":1,"retry_after":0},{"second":59,"status":200,"remaining":0,"retry_after":0},{"second":59,"status":429,"remaining":0,"retry_after":1},{"second":60,"status":200,"remaining":1,"retry_after":0}]}'))
+for input_json in ['{"limit":2,"requests":[{"second":61},{"second":59}]}', '[]']
+    caught = false
+    try
+        rules.report(json.parse(input_json))
+    catch (error)
+        assert error["code"] == "invalid_input"
+        caught = true
+    end
+    assert caught
+end

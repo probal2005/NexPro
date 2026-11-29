@@ -2,6 +2,7 @@
 
 import json
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -10,6 +11,8 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+
+import pytest
 
 from nexpro.cli import main
 from nexpro.host import HOST_MODULES
@@ -149,7 +152,7 @@ def serving(command, root):
         except queue.Empty:
             process.terminate()
             _, errors = process.communicate(timeout=10)
-            raise AssertionError(f"Stock API did not announce its loopback port. {errors}") from None
+            raise AssertionError(f"NexPro server did not announce its loopback port. {errors}") from None
         assert message.startswith("NexPro HTTP listening on "), message or process.stderr.read()
         yield message.rsplit(" ", 1)[-1]
     finally:
@@ -194,6 +197,33 @@ def test_stock_api_persists_across_interpreter_and_standalone_restart(tmp_path):
         status, _, body = request(base, "/api/stock/A")
         assert status == 200 and json.loads(body) == {"sku": "A", "quantity": 3}
         assert request(base, "/api/stock/missing")[0] == 404
+
+
+@pytest.mark.parametrize("source", sorted((ROOT / "projects").glob("*/server.pa")),
+                         ids=lambda path: path.parent.name)
+def test_project_json_api(source, tmp_path):
+    readme = source.with_name("README.md").read_text(encoding="utf-8")
+    sample, expected = [
+        json.loads(block) for block in re.findall(r"```json\n(.*?)\n```", readme, re.S)
+    ]
+    payload = source.with_name("sample.json").read_bytes()
+    assert json.loads(payload) == sample
+    compiled = compile_source(source, tmp_path / "server.py")
+    headers = {"Content-Type": "application/json"}
+    for command in (cli_source(source), compiled):
+        with serving(command, tmp_path) as base:
+            status, response_headers, body = request(base, "/health")
+            assert status == 200
+            assert response_headers.get_content_type() == "application/json"
+            assert json.loads(body) == {"service": source.parent.name, "status": "ready"}
+            status, _, body = request(base, "/api/evaluate", payload, headers=headers)
+            assert status == 200
+            assert json.loads(body) == expected
+            status, _, body = request(base, "/api/evaluate", b"[]", headers=headers)
+            assert status == 422
+            assert json.loads(body) == {"error": "invalid_input", "message": "Provide a JSON object."}
+            assert request(base, "/api/evaluate", b"{", headers=headers)[0] == 400
+            assert request(base, "/api/evaluate")[0] == 405
 
 
 def test_network_adapters_require_a_grant():

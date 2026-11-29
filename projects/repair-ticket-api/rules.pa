@@ -1,0 +1,32 @@
+export report
+
+function report(data) -> dictionary
+    if type_of(data) != "dictionary"
+        throw "invalid_input", "Provide a JSON object."
+    end
+    ticket = data?["ticket"]
+    actions = data?["actions"]
+    if type_of(ticket) != "string" or trim(ticket) == "" or len(ticket) > 64 or type_of(actions) != "list" or len(actions) > 100
+        throw "invalid_input", "Provide a ticket ID and up to 100 actions."
+    end
+    transitions = {"open": {"assign": "assigned"}, "assigned": {"repair": "repaired", "unassign": "open"},
+        "repaired": {"close": "closed", "reopen": "assigned"}, "closed": {}}
+    status = "open"
+    accepted = 0
+    rejected = []
+    step = 0
+    for action in actions
+        step = step + 1
+        if type_of(action) != "string" or len(action) > 32
+            throw "invalid_input", "Each action must be a short string."
+        end
+        next_status = get(transitions[status], action, null)
+        if next_status == null
+            append(rejected, {"step": step, "action": action, "status": status})
+        else
+            accepted = accepted + 1
+            status = next_status
+        end
+    end
+    return {"ticket": trim(ticket), "status": status, "accepted": accepted, "rejected": rejected}
+end

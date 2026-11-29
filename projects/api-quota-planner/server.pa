@@ -1,0 +1,22 @@
+import "rules.pa" as rules
+import "std/http" as http
+
+function health(request)
+    return http.json({"service": "api-quota-planner", "status": "ready"})
+end
+
+function evaluate(request)
+    try
+        return http.json(rules.report(request["json"]))
+    catch (error)
+        if error["code"] == "invalid_input"
+            return http.json({"error": "invalid_input", "message": error["message"]}, 422)
+        end
+        rethrow
+    end
+end
+
+app = http.app()
+http.route(app, "GET", "/health", health)
+http.route(app, "POST", "/api/evaluate", evaluate)
+http.serve(app, 0)

@@ -204,6 +204,28 @@ try {
   await page.getByLabel('Group size').fill('9');
   await page.getByRole('button', { name: 'Run project' }).click();
   await page.waitForFunction(() => JSON.parse(document.querySelector('#raw-result').textContent).fits === false);
+  for (const [slug, key, value] of [
+    ['repair-ticket-api', 'status', 'closed'], ['library-renewal-api', 'due', '2026-12-22'],
+    ['parcel-tracking-api', 'status', 'delivered'], ['room-availability-api', 'available', [{ room: 'Cedar', seats: 12 }]],
+    ['api-quota-planner', 'rejected', 1], ['delivery-event-ledger', 'conflicts', 1],
+  ]) {
+    await page.goto(new URL(`projects/${slug}/`, base).href);
+    await page.getByText('Result updated.', { exact: true }).waitFor();
+    assert.deepEqual(JSON.parse(await page.locator('#raw-result').textContent())[key], value, slug);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), slug);
+    const serverSource = await page.getByRole('link', { name: 'Download server.pa' }).getAttribute('href');
+    assert.match(await (await page.request.get(new URL(serverSource, base).href)).text(), /http\.serve\(app, 0\)/);
+  }
+  await page.goto(new URL('projects/api-quota-planner/', base).href);
+  await page.getByText('Result updated.', { exact: true }).waitFor();
+  await page.getByLabel('Requests allowed per minute').fill('0');
+  await page.getByRole('button', { name: 'Run project' }).click();
+  await page.getByText('The project could not run with these inputs.', { exact: true }).waitFor();
+  assert.match(await page.locator('#summary').textContent(), /limit from 1 to 100/);
+  await page.getByLabel('Requests allowed per minute').fill('3');
+  await page.getByRole('button', { name: 'Run project' }).click();
+  await page.getByText('Result updated.', { exact: true }).waitFor();
+  assert.equal(JSON.parse(await page.locator('#raw-result').textContent()).rejected, 0);
   assert.deepEqual(external, []);
   console.log('Browser smoke passed: imported form, exact integers, mobile report, CSV download, project diagnostics, test failures, sharing, and two-file CSV validation.');
 } finally {

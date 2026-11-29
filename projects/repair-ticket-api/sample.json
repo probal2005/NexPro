@@ -1,0 +1,10 @@
+{
+  "ticket": "R-104",
+  "actions": [
+    "assign",
+    "repair",
+    "close",
+    "reopen",
+    "repair"
+  ]
+}

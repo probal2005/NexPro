@@ -1,0 +1,27 @@
+{
+  "seats": 8,
+  "start": 600,
+  "end": 660,
+  "rooms": [
+    {
+      "room": "Maple",
+      "seats": 8
+    },
+    {
+      "room": "Cedar",
+      "seats": 12
+    }
+  ],
+  "bookings": [
+    {
+      "room": "Maple",
+      "start": 570,
+      "end": 610
+    },
+    {
+      "room": "Cedar",
+      "start": 660,
+      "end": 720
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+export report
+
+function report(data) -> dictionary
+    if type_of(data) != "dictionary"
+        throw "invalid_input", "Provide a JSON object."
+    end
+    parcel = data?["parcel"]
+    scans = data?["scans"]
+    if type_of(parcel) != "string" or trim(parcel) == "" or len(parcel) > 64 or type_of(scans) != "list" or len(scans) > 100
+        throw "invalid_input", "Provide a parcel ID and up to 100 scans."
+    end
+    next_event = {"pending": "received", "received": "in_transit", "in_transit": "delivered", "delivered": null}
+    seen = {}
+    status = "pending"
+    timeline = []
+    ignored = []
+    for scan in scans
+        if type_of(scan) != "dictionary"
+            throw "invalid_input", "Each scan must be an object."
+        end
+        id = scan?["id"]
+        event = scan?["event"]
+        if type_of(id) != "string" or trim(id) == "" or len(id) > 64 or type_of(event) != "string" or len(event) > 32
+            throw "invalid_input", "Each scan needs a short ID and event."
+        end
+        id = trim(id)
+        previous = get(seen, id, null)
+        if previous != null
+            reason = "duplicate_scan"
+            if previous != event
+                reason = "conflicting_scan"
+            end
+            append(ignored, {"id": id, "reason": reason})
+        else
+            seen[id] = event
+            if next_event[status] == event
+                status = event
+                append(timeline, {"id": id, "event": event})
+            else
+                append(ignored, {"id": id, "reason": "unexpected_event"})
+            end
+        end
+    end
+    return {"parcel": trim(parcel), "status": status, "timeline": timeline, "ignored": ignored}
+end

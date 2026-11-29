@@ -1,0 +1,14 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.report(json.parse('{"ticket":"R-104","actions":["assign","repair","close","reopen","repair"]}'))) == json.stringify(json.parse('{"ticket":"R-104","status":"closed","accepted":3,"rejected":[{"step":4,"action":"reopen","status":"closed"},{"step":5,"action":"repair","status":"closed"}]}'))
+for input_json in ['{"ticket":"","actions":[]}', '[]']
+    caught = false
+    try
+        rules.report(json.parse(input_json))
+    catch (error)
+        assert error["code"] == "invalid_input"
+        caught = true
+    end
+    assert caught
+end

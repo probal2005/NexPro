@@ -1,0 +1,45 @@
+import "std/date" as dates
+export report
+
+function report(data) -> dictionary
+    if type_of(data) != "dictionary"
+        throw "invalid_input", "Provide a JSON object."
+    end
+    loan = data?["loan"]
+    due = data?["due"]
+    as_of = data?["as_of"]
+    renewals = data?["renewals"]
+    holds = data?["holds"]
+    if type_of(loan) != "string" or trim(loan) == "" or len(loan) > 64 or type_of(due) != "string" or len(due) != 10 or type_of(as_of) != "string" or len(as_of) != 10
+        throw "invalid_input", "Provide a loan ID and two YYYY-MM-DD dates."
+    end
+    if type_of(renewals) != "integer" or renewals < 0 or type_of(holds) != "integer" or holds < 0
+        throw "invalid_input", "Renewals and holds must be nonnegative integers."
+    end
+    try
+        due_date = dates.parse(due)
+        checked_date = dates.parse(as_of)
+    catch (error)
+        throw "invalid_input", "Provide valid YYYY-MM-DD dates."
+    end
+    reasons = []
+    if dates.days_between(due_date, checked_date) > 0
+        append(reasons, "overdue")
+    end
+    if holds > 0
+        append(reasons, "active_holds")
+    end
+    if renewals >= 2
+        append(reasons, "renewal_limit")
+    end
+    eligible = len(reasons) == 0
+    if eligible
+        try
+            due = f"{dates.add_days(due_date, 14)}"
+        catch (error)
+            throw "invalid_input", "The due date cannot be extended by 14 days."
+        end
+        renewals = renewals + 1
+    end
+    return {"loan": trim(loan), "eligible": eligible, "due": due, "renewals": renewals, "reasons": reasons}
+end

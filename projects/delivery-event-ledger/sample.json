@@ -1,0 +1,24 @@
+{
+  "events": [
+    {
+      "id": "D-1",
+      "topic": "order.ready",
+      "reference": "O-19"
+    },
+    {
+      "id": "D-1",
+      "topic": "order.ready",
+      "reference": "O-19"
+    },
+    {
+      "id": "D-1",
+      "topic": "order.cancelled",
+      "reference": "O-19"
+    },
+    {
+      "id": "D-2",
+      "topic": "order.sent",
+      "reference": "O-19"
+    }
+  ]
+}
