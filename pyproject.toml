@@ -52,3 +52,8 @@ nexpro = ["browser-runtime.js"]
 
 [tool.uv]
 package = true
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
