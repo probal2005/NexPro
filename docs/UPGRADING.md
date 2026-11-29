@@ -1,5 +1,14 @@
 # Upgrade NexPro
 
+## Upgrade to NexPro 7.0
+
+Install the [7.0 wheel and VSIX](https://github.com/probal2005/NexPro/releases/tag/v7.0.0).
+Regenerate standalone Python to use the new standard modules. Local package manifests still work.
+Use `nexpro lock` when you want changes to resolved dependency sources or
+versions to be detected before an operation. Use the
+[host runtime reference](host-runtime.md) to choose the explicit permissions
+for a file, database, or server application.
+
 ## Upgrade to NexPro 6.8
 
 Install the [6.8 wheel and VSIX](https://github.com/probal2005/NexPro/releases/tag/v6.8.0)

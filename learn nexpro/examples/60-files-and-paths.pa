@@ -1,0 +1,16 @@
+import "std/file" as files
+import "std/path" as paths
+paths.mkdir("reports")
+name = paths.join("reports", "sample.txt")
+out = files.open(name, "w")
+try
+    files.write(out, "NexPro report")
+finally
+    files.close(out)
+end
+report = files.open(name)
+try
+    say files.read(report)
+finally
+    files.close(report)
+end

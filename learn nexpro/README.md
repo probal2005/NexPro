@@ -1,10 +1,11 @@
 # Learn NexPro
 
-Learn NexPro 6.8 in 59 numbered lessons, from your first program to classes, generators, and typed exception handling. Start at lesson 01 or jump to the 6.0 topics
-and try them with the advanced projects.
+Learn NexPro 7.0 in 64 numbered lessons, from your first program to a
+SQLite-backed API. Start at lesson 01 or jump to the language, data, and API
+topics that fit your project.
 
 Use the [NexPro Playground](https://nexpro-playground.vercel.app/) to follow along
-in your browser, or install the [NexPro 6.8 CLI](../docs/HELP.md) to run and compile
+in your browser, or install the [NexPro 7.0 CLI](../docs/HELP.md) to run and compile
 the examples locally.
 
 The [language inventory](language-inventory.md) lists built-ins, standard
@@ -100,6 +101,14 @@ Use the [advanced project lab](advanced-project-lab.md) to practice with ten liv
 57. [Classes, constructors, and methods](57-classes.md)
 58. [Inheritance, abstract methods, and private members](58-inheritance.md)
 59. [Typed exceptions, rethrow, and cleanup](59-typed-exceptions.md)
+
+## Local data and APIs in NexPro 7.0
+
+60. [Files, paths, and directories](60-files-and-paths.md)
+61. [SQLite and transactions](61-sqlite-transactions.md)
+62. [Package publishing, locking, and database adapters](62-packages-and-adapters.md)
+63. [Reusable HTML templates](63-html-templates.md)
+64. [HTTP routes and JSON APIs](64-http-api.md)
 
 ## References
 

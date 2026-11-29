@@ -10,6 +10,10 @@ requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 
+[project.optional-dependencies]
+mysql = ["PyMySQL>=1.2.4,<2"]
+mongo = ["pymongo>=4.10,<5"]
+
 [project.urls]
 Repository = "https://github.com/probal2005/NexPro"
 Playground = "https://nexpro-playground.vercel.app/"

@@ -1,0 +1,14 @@
+import "std/sqlite" as sql
+db = sql.connect()
+try
+    sql.execute(db, "CREATE TABLE stock (sku TEXT, quantity INTEGER)")
+    sql.begin(db)
+    sql.execute(db, "INSERT INTO stock VALUES (?, ?)", ["A", 3])
+    sql.rollback(db)
+    sql.begin(db)
+    sql.execute(db, "INSERT INTO stock VALUES (?, ?)", ["B", 5])
+    sql.commit(db)
+    say sql.execute(db, "SELECT * FROM stock")
+finally
+    sql.close(db)
+end

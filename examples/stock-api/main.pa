@@ -1,0 +1,90 @@
+import "std/http" as http
+import "std/sqlite" as sql
+import "std/template" as template
+import "std/text" as text
+
+record Stock(sku: string, quantity: integer)
+where "valid_quantity", quantity >= 0, "Quantity must be nonnegative."
+
+database = sql.connect("stock.sqlite")
+sql.execute(database, "CREATE TABLE IF NOT EXISTS stock (sku TEXT PRIMARY KEY, quantity INTEGER NOT NULL CHECK(quantity >= 0))")
+page = template.compile("<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Stock register</title></head><body><main><h1>Stock register</h1><p>{{ message }}</p><form method='post' action='/stock'><p><label>SKU <input name='sku' required maxlength='64'></label></p><p><label>Quantity <input name='quantity' type='number' min='0' step='1' required></label></p><button type='submit'>Save stock</button></form><p><a href='/api/stock'>View stock as JSON</a></p></main></body></html>")
+
+function valid_stock(input_json)
+    if type_of(input_json) != "dictionary"
+        return null
+    end
+    sku = input_json?["sku"]
+    quantity = input_json?["quantity"]
+    if type_of(sku) != "string" or type_of(quantity) != "integer"
+        return null
+    end
+    sku = trim(sku)
+    if sku == "" or len(sku) > 64 or quantity < 0 or quantity > 2147483647
+        return null
+    end
+    return Stock(sku, quantity)
+end
+
+function store(item: Stock)
+    sql.begin(database)
+    try
+        sql.execute(database, "INSERT INTO stock(sku, quantity) VALUES (?, ?) ON CONFLICT(sku) DO UPDATE SET quantity = excluded.quantity",
+                    [item.sku, item.quantity])
+        sql.commit(database)
+    catch (error)
+        sql.rollback(database)
+        rethrow
+    end
+end
+
+function index(request)
+    return http.html(template.render(page, {"message": "Enter a SKU and its available quantity."}))
+end
+
+function all_stock(request)
+    return http.json(sql.execute(database, "SELECT sku, quantity FROM stock ORDER BY sku"))
+end
+
+function get_stock(request)
+    sku = request["params"]["sku"]
+    rows = sql.execute(database, "SELECT sku, quantity FROM stock WHERE sku = ?", [sku])
+    if len(rows) == 0
+        return http.json({"error": "sku_not_found"}, 404)
+    end
+    return http.json(rows[0])
+end
+
+function update_stock(request)
+    item = valid_stock(request["json"])
+    if item == null
+        return http.json({"error": "Provide a SKU and a nonnegative integer quantity."}, 400)
+    end
+    store(item)
+    return http.json({"sku": item.sku, "quantity": item.quantity})
+end
+
+function submit_form(request)
+    form = request["form"]
+    sku = (form?["sku"] ?? [])?[0]
+    quantity = text.parse_int((form?["quantity"] ?? [])?[0] ?? "")
+    item = valid_stock({"sku": sku, "quantity": quantity})
+    if item == null
+        return http.html(template.render(page, {"message": "Provide a SKU and a nonnegative integer quantity."}), 400)
+    end
+    store(item)
+    return http.html(template.render(page, {"message": f"Saved {item.sku} with {item.quantity} units."}))
+end
+
+app = http.app()
+http.route(app, "GET", "/", index)
+http.route(app, "POST", "/stock", submit_form)
+http.route(app, "GET", "/api/stock", all_stock)
+http.route(app, "GET", "/api/stock/{sku}", get_stock)
+http.route(app, "POST", "/api/stock", update_stock)
+
+try
+    http.serve(app, 8000)
+finally
+    sql.close(database)
+end

@@ -4,6 +4,14 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v7.0.0
+
+- Completed the 6.9–7.0 roadmap in one language release.
+- Added permissioned file and path operations, SQLite transactions, and optional MySQL and MongoDB adapters.
+- Added dependency locking and immutable source artifacts for directory-backed registries.
+- Added escaped HTML templates, HTTP route dispatch, and a loopback server.
+- Added a SQLite-backed Stock API and five Learn NexPro lessons.
+
 ## v6.8.0
 
 - Completed the 6.1–6.8 roadmap in one language release.

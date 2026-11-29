@@ -2,7 +2,7 @@
 
 from inspect import getsource
 
-from nexpro import data_builtins, standard
+from nexpro import data_builtins, host, standard
 from nexpro.ast import (
     Member, OptionalMember, OptionalIndex, Module, Slice, Assert, Assign, Pass, GlobalAssign, Spread, Destructure, Binary, Boolean, Call, Function, Class, Interface, If, Match, Null, Number, Record, Return, Say, String,
     Unary, Variable, While, Index, ListLiteral, TupleLiteral, Yield, ListComprehension, DictionaryComprehension, Interpolation, For, Break, Continue, Logical, Coalesce, Lambda, Dictionary, SetItem, Try, Throw, Rethrow, ExceptionDeclaration,
@@ -17,6 +17,7 @@ import sys
 
 # NexPro data built-ins
 # NexPro standard modules
+# NexPro host modules
 
 # Supported runtime errors
 _source_map = {}
@@ -186,14 +187,20 @@ def _set_item(sequence, index, value):
 if __name__ == '__main__':
     _configure_stdio()
     try:
+        _compiled_host_args()
 """
 
 
 class GeneratedCode(list):
-    def __init__(self):
+    def __init__(self, include_host):
         runtime = _RUNTIME.replace("# Supported runtime errors", f"_runtime_errors = ({_ERROR_TYPES})")
         runtime = runtime.replace("# NexPro data built-ins", getsource(data_builtins).rstrip())
         runtime = runtime.replace("# NexPro standard modules", getsource(standard).rstrip())
+        if include_host:
+            host_source = getsource(host).replace("from nexpro.standard import _CodedError, _FunctionValue\n", "")
+            runtime = runtime.replace("# NexPro host modules", host_source.rstrip() + "\nSTANDARD_MODULES.update(HOST_MODULES)")
+        else:
+            runtime = runtime.replace("# NexPro host modules\n", "").replace("        _compiled_host_args()\n", "")
         super().__init__(runtime.splitlines())
         self.locations = {}
         self.function = "<program>"
@@ -359,7 +366,7 @@ def _statements(statements, lines, indent, method_table=None):
         if isinstance(statement, Module):
             path = statement.path
             target = (
-                f"({{}}, STANDARD_MODULES[{path!r}])" if path in standard.STANDARD_MODULES
+                f"({{}}, STANDARD_MODULES[{path!r}])" if path in standard.STANDARD_MODULES or path in host.HOST_MODULES
                 else f"_load_module({path!r}, {lines.modules[path]})"
             )
             lines.emit(f"{indent}_aliases[{statement.alias!r}] = {target}", statement)
@@ -571,8 +578,12 @@ def _statements(statements, lines, indent, method_table=None):
 
 def compile_program(program):
     """Return Python source for a parsed NexPro program."""
-    lines = GeneratedCode()
     modules = getattr(program, "modules", {})
+    include_host = any(
+        isinstance(statement, Module) and statement.path in host.HOST_MODULES
+        for body in (program.statements, *modules.values()) for statement in body
+    )
+    lines = GeneratedCode(include_host)
     lines.modules = {path: f"_module_{i}" for i, path in enumerate(modules)}
     for path, body in modules.items():
         lines.append(f"        def {lines.modules[path]}():")

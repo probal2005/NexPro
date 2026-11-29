@@ -1,14 +1,14 @@
-# Install and use NexPro 6.8
+# Install and use NexPro 7.0
 
-Use Python 3.11 or later. Download `nexpro-6.8.0-py3-none-any.whl` from the
-[GitHub release](https://github.com/probal2005/NexPro/releases/tag/v6.8.0)
+Use Python 3.11 or later. Download `nexpro-7.0.0-py3-none-any.whl` from the
+[GitHub release](https://github.com/probal2005/NexPro/releases/tag/v7.0.0)
 and open a terminal in the download directory.
 
 ## macOS and Linux
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install ./nexpro-6.8.0-py3-none-any.whl
+.venv/bin/python -m pip install ./nexpro-7.0.0-py3-none-any.whl
 source .venv/bin/activate
 nexpro version
 ```
@@ -17,11 +17,11 @@ nexpro version
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .\nexpro-6.8.0-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install .\nexpro-7.0.0-py3-none-any.whl
 .\.venv\Scripts\nexpro.exe version
 ```
 
-The version command prints `NexPro 6.8.0`. On Windows, use
+The version command prints `NexPro 7.0.0`. On Windows, use
 `.\.venv\Scripts\nexpro.exe` in place of `nexpro` if the environment is inactive.
 Use `py -3` for Python commands if `python` is unavailable.
 
@@ -33,6 +33,8 @@ Use `py -3` for Python commands if `python` is unavailable.
 | `nexpro check file.pa` | Validate syntax and imports without executing statements. Add `--json` for editor integration. |
 | `nexpro compile file.pa -o file.py` | Generate a Python script. Omit `-o` to replace the source extension with `.py` in the output path. |
 | `nexpro init my-project` | Create a project manifest and starter program. |
+| `nexpro lock` | Record the dependency graph and source hashes. |
+| `nexpro package` | Publish or install a source artifact in a directory registry. |
 | `nexpro test` | Run native tests and named manifest cases. |
 | `nexpro deps` | Show resolved local packages, versions, and version constraints. |
 | `nexpro bundle` | Write a portable Playground project bundle to standard output. |
@@ -42,6 +44,13 @@ Use `py -3` for Python commands if `python` is unavailable.
 To install from a repository checkout, run `python -m pip install .` from its
 root inside your environment. The [tutorial](tutorial.md) starts with a
 Hello World program you can create in any directory. Continue with [Learn NexPro 6.0](../learn%20nexpro/README.md) or try the [advanced project lab](../learn%20nexpro/advanced-project-lab.md).
+
+## Host capabilities
+
+For trusted local source, use `nexpro run --io-root data app.pa` to grant file
+and SQLite access within an existing directory. Add `--allow-network` to
+enable optional database adapters or start a loopback HTTP listener. Compiled
+Python accepts the same flags. See the [host runtime reference](host-runtime.md).
 
 ### Build a browser tool with NexPro
 

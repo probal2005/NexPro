@@ -1,0 +1,7 @@
+import "std/http" as http
+app = http.app()
+http.route(app, "GET", "/stock/{sku}", |request| {"sku": request["params"]["sku"]})
+good = http.response_data(http.dispatch(app, "GET", "/stock/RICE"))
+bad = http.response_data(http.dispatch(app, "POST", "/stock/RICE"))
+say good["body"]["sku"]
+say bad["status"]

@@ -1,4 +1,4 @@
-# NexPro 6.8 language inventory
+# NexPro 7.0 language inventory
 
 Use this alongside the [formal grammar](../docs/grammar.md) and the [language reference](../docs/language.md).
 
@@ -25,7 +25,7 @@ These 27 functions are available without importing a module.
 
 ## Standard modules
 
-NexPro 6.8 ships 16 standard modules with 76 exported functions. Import a module with an alias.
+NexPro 7.0 ships 23 standard modules with 110 exported functions. Import a module with an alias.
 
 | Module | Exports |
 | --- | --- |
@@ -45,5 +45,12 @@ NexPro 6.8 ships 16 standard modules with 76 exported functions. Import a module
 | `std/stats` | `mean`, `median`, `count_by` |
 | `std/table` | `join`, `duplicates` |
 | `std/text` | `replace`, `find`, `contains`, `starts_with`, `ends_with`, `parse_int`, `parse_float` |
+| `std/file` | `open`, `read`, `read_line`, `write`, `close` |
+| `std/http` | `app`, `route`, `dispatch`, `json`, `html`, `response_data`, `serve` |
+| `std/mongo` | `connect`, `find`, `insert`, `close` |
+| `std/mysql` | `connect`, `execute`, `begin`, `commit`, `rollback`, `close` |
+| `std/path` | `join`, `list`, `mkdir`, `exists` |
+| `std/sqlite` | `connect`, `execute`, `begin`, `commit`, `rollback`, `close` |
+| `std/template` | `compile`, `render` |
 
 [Course index](README.md)

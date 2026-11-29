@@ -14,7 +14,7 @@ declarations, or use the same program from a terminal or as standalone Python.
 
 ## Learn NexPro
 
-Follow the [59-lesson Learn NexPro 6.8 course](learn%20nexpro/README.md) from
+Follow the [64-lesson Learn NexPro 7.0 course](learn%20nexpro/README.md) from
 your first `.pa` program to a supplier reconciliation report. Use the
 [language inventory](learn%20nexpro/language-inventory.md) as a reference
 and the [advanced project lab](learn%20nexpro/advanced-project-lab.md) for practice.
@@ -49,6 +49,12 @@ for a link to the source and attached modules in the playground.
 
 Try ten [advanced projects using NexPro 6.0](projects/README.md#advanced-projects-using-nexpro-60), including meter billing, lot picking, and sales tax settlement.
 
+## Local applications
+
+Build a SQLite-backed form and JSON API entirely in NexPro.
+[Run the Stock API](examples/stock-api/README.md) ·
+[Read the host module reference](docs/host-runtime.md)
+
 ## Supplier reconciliation
 
 Run the supplier reconciliation example with NexPro 6.8 to match supplier CSV rows against a stock
@@ -68,11 +74,11 @@ or attach imported sibling `.pa` files. Select **Stop** to interrupt a running p
 ### Install the CLI
 
 Use Python 3.11 or later. Download the wheel from the
-[6.8.0 release](https://github.com/probal2005/NexPro/releases/tag/v6.8.0),
+[7.0.0 release](https://github.com/probal2005/NexPro/releases/tag/v7.0.0),
 then run these commands from your download directory.
 
 ```sh
-python -m pip install ./nexpro-6.8.0-py3-none-any.whl
+python -m pip install ./nexpro-7.0.0-py3-none-any.whl
 nexpro version
 ```
 
@@ -146,6 +152,8 @@ Ada
 | `nexpro check file.pa` | Check syntax, imports, and export declarations without running the program. Use `--project` to include the project entry and native tests, or `--json` for structured diagnostics. |
 | `nexpro compile file.pa -o file.py` | Generate standalone Python. Omit `-o` to write a sibling `.py` file. |
 | `nexpro init my-project` | Create a starter file and project manifest. |
+| `nexpro lock` | Record the resolved dependency graph and source hashes. |
+| `nexpro package` | Publish or install a versioned source artifact in a directory registry. |
 | `nexpro test` | Run native test files and named manifest cases. |
 | `nexpro deps` | Show resolved local package paths, versions, and constraints. |
 | `nexpro bundle` | Write a portable Playground project bundle to standard output. |

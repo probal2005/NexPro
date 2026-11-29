@@ -38,6 +38,7 @@ class Project:
         try:
             document = tomllib.loads(manifest.read_text(encoding="utf-8"))
             config = document["project"]
+            self.name = config.get("name")
             self.version = config.get("version")
             if "version" in config and (not isinstance(self.version, str) or not re.fullmatch(_RELEASE, self.version)):
                 raise ValueError("project.version must be a release number like 1.2.0")
@@ -110,13 +111,17 @@ def init_project(directory):
 class PackageGraph:
     """Resolve manifest-declared local packages and their source roots."""
 
-    def __init__(self, project):
+    def __init__(self, project, *, verify_lock=True):
         self.roots = {}
         self.imports = {}
         self.versions = {}
         self.requirements = {}
         self._scopes = {}
         self._visit(project, ())
+        if verify_lock:
+            from nexpro.package_store import check_lock
+
+            check_lock(project, self)
 
     def _visit(self, project, active):
         if project.root in active:

@@ -1,6 +1,6 @@
 # 59. Typed exceptions, rethrow, and cleanup
 
-[← Previous lesson](58-inheritance.md) · [Course index](README.md)
+[← Previous lesson](58-inheritance.md) · [Course index](README.md) · [Next lesson →](60-files-and-paths.md)
 
 ## Definition and syntax
 

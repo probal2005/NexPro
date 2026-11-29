@@ -48,6 +48,7 @@ from nexpro.ast import (
 )
 
 from nexpro.data_builtins import DATA_BUILTINS, _argument_scope, _add_named, _spread_keywords, _spread_positionals, _call_builtin, _extended_arithmetic, _say_value
+from nexpro.host import HOST_MODULES
 from nexpro.errors import EXECUTION_ERRORS
 from nexpro.errors import RuntimeError as NexProRuntimeError
 from nexpro.runtime import Runtime
@@ -124,8 +125,8 @@ class Interpreter:
                 module.module_exports = self.module_exports
                 module.exports = self.module_exports.get(node.path)
                 module.function_depth = self.function_depth
-                if node.path in STANDARD_MODULES:
-                    module.functions.update(STANDARD_MODULES[node.path])
+                if node.path in STANDARD_MODULES or node.path in HOST_MODULES:
+                    module.functions.update(STANDARD_MODULES.get(node.path) or HOST_MODULES[node.path])
                 else:
                     try:
                         module.visit_block(self.module_bodies[node.path])

@@ -1,0 +1,4 @@
+import "std/template" as template
+card = template.compile("<p>{{ item.name }}</p>")
+say template.render(card, {"item": {"name": "<demo>"}})
+say template.render(card, {"item": {"name": "Rice"}})

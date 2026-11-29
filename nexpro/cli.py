@@ -9,7 +9,9 @@ from nexpro import __version__
 from nexpro.compiler import compile_program
 from nexpro.errors import NexProError, diagnostic
 from nexpro.interpreter import Interpreter
+from nexpro.host import configure_host, reset_host
 from nexpro.loader import load_program as load_modules, package_scope
+from nexpro.package_store import install, publish, write_lock
 from nexpro.project import MANIFEST, PackageGraph, find_project, init_project
 from nexpro.standard import _configure_stdio
 from nexpro.testing import run_case
@@ -62,7 +64,7 @@ def check_sources(source, whole_project, json_output):
             fallback = project.root / MANIFEST
         if source is None and project is None:
             raise NexProError("Provide a .pa file or run inside a NexPro project")
-        graph = PackageGraph(project) if project and project.dependencies else None
+        graph = PackageGraph(project) if project else None
         primary = source.resolve() if source else project.entry
         paths = [primary]
         if whole_project and project:
@@ -96,7 +98,7 @@ def test_project():
     files = sorted(project.tests.rglob("test_*.pa"))
     if not files and not project.cases:
         raise NexProError(f"No test_*.pa files found in {project.tests}")
-    graph = PackageGraph(project) if project.dependencies else None
+    graph = PackageGraph(project)
     failures = 0
     for path in files:
         try:
@@ -142,6 +144,8 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command")
     run = commands.add_parser("run", help="Run a NexPro program")
     run.add_argument("source", type=Path, nargs="?")
+    run.add_argument("--io-root", type=Path, help="Grant file access inside an existing directory")
+    run.add_argument("--allow-network", action="store_true", help="Enable database connections and loopback HTTP")
     run.add_argument("--trace", action="store_true", help="Print executed NexPro statements to stderr")
     check = commands.add_parser("check", help="Check syntax and imports without running")
     check.add_argument("source", type=Path, nargs="?")
@@ -152,6 +156,15 @@ def main(argv=None):
     compiler.add_argument("-o", "--output", type=Path, help="Output path (default: SOURCE.py)")
     initialize = commands.add_parser("init", help="Create a NexPro project")
     initialize.add_argument("directory", type=Path, nargs="?", default=Path("."))
+    commands.add_parser("lock", help="Write a dependency lock after reviewing resolved packages")
+    package = commands.add_parser("package", help="Publish or install versioned source artifacts")
+    package_commands = package.add_subparsers(dest="package_command", required=True)
+    publish_command = package_commands.add_parser("publish")
+    publish_command.add_argument("registry", type=Path)
+    install_command = package_commands.add_parser("install")
+    install_command.add_argument("registry", type=Path)
+    install_command.add_argument("name")
+    install_command.add_argument("version")
     commands.add_parser("bundle", help="Write a portable Playground project bundle as JSON")
     deps = commands.add_parser("deps", help="Show the local dependency graph and package versions")
     deps.add_argument("--paths", action="store_true", help="Print the original path-only dependency graph")
@@ -177,7 +190,7 @@ def main(argv=None):
             project = find_project(path.parent)
             return load_program(
                 path, project_root=project.root if project else None,
-                graph=PackageGraph(project) if project and project.dependencies else None,
+                graph=PackageGraph(project) if project else None,
             )
 
         serve_debug_adapter(load_for_debug)
@@ -190,10 +203,19 @@ def main(argv=None):
             return 0
         if args.command == "test":
             return test_project()
-        if args.command in ("deps", "bundle"):
+        if args.command in ("deps", "bundle", "lock", "package"):
             project = find_project()
             if not project:
                 raise NexProError(f"Run nexpro {args.command} inside a NexPro project")
+            if args.command == "lock":
+                print(write_lock(project))
+                return 0
+            if args.command == "package":
+                if args.package_command == "publish":
+                    print(publish(project, args.registry))
+                else:
+                    print(install(project, args.registry, args.name, args.version))
+                return 0
             if args.command == "bundle":
                 print(json.dumps(bundle_project(project), ensure_ascii=False))
                 return 0
@@ -212,7 +234,7 @@ def main(argv=None):
             print(json.dumps(resolved, indent=2))
             return 0
         project = find_project(args.source.parent if args.source is not None else None)
-        graph = PackageGraph(project) if project and project.dependencies else None
+        graph = PackageGraph(project) if project else None
         if args.source is None:
             if project is None:
                 raise NexProError("Provide a .pa file or run inside a NexPro project")
@@ -220,7 +242,11 @@ def main(argv=None):
         root = project.root if project else None
         if args.command == "run":
             trace = (lambda line: print(line, file=sys.stderr)) if args.trace else None
-            run_file(args.source, trace=trace, project_root=root, graph=graph)
+            token = configure_host(args.io_root, args.allow_network)
+            try:
+                run_file(args.source, trace=trace, project_root=root, graph=graph)
+            finally:
+                reset_host(token)
         else:
             output = args.output or args.source.with_suffix(".py")
             python_source = compile_program(load_program(args.source, output=output, project_root=root, graph=graph))
