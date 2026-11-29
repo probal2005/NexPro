@@ -1,13 +1,19 @@
-# History of NexPro
+<p align="center">
+  <img src="web/nexpro-icon.png" alt="NexPro language logo" width="112" height="112">
+</p>
+
+<h1 align="center">NexPro</h1>
+
+<h1 align="center">History of NexPro</h1>
 
 NexPro began in August 2026 as a small programming language with a lexer,
 parser, interpreter, and command-line interface. It grew into a language for
 writing calculations and business rules, validating CSV and JSON data, and
 turning programs into shareable browser tools.
 
-## Inventor and creator
+<h2 align="center">Inventor and creator </h2>
 
-<img src="https://avatars.githubusercontent.com/u/197221117?v=4&amp;s=192" alt="Probal Dhali's GitHub profile image" width="144" height="144">
+<p align="center"> <img src="https://avatars.githubusercontent.com/u/197221117?v=4&amp;s=192" alt="Probal Dhali's GitHub profile image" width="144" height="144"> </p>
 
 **Probal Dhali** created NexPro and maintains its public repository as
 **@probal2005**. His public profile describes him as a computer science and
