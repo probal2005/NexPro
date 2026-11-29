@@ -1,5 +1,13 @@
 # Upgrade NexPro
 
+## Upgrade to NexPro 8.7
+
+Install the [8.7 wheel and VSIX](https://github.com/probal2005/NexPro/releases/tag/v8.7.0).
+Regenerate standalone Python when adopting the new syntax. Run
+`nexpro check --types file.pa` or `nexpro check --project --types` to adopt
+[static checks](types.md) incrementally. Existing untyped code and name-only
+interface methods remain valid.
+
 ## Upgrade to NexPro 8.0
 
 Install the [8.0 wheel and VSIX](https://github.com/probal2005/NexPro/releases/tag/v8.0.0).

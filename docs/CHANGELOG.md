@@ -4,6 +4,14 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v8.7.0
+
+- Added typed local bindings and opt-in static checks with `nexpro check --types`.
+- Added null and match narrowing, typed interface methods, and inferred generic function types.
+- Added tagged enums and exhaustive match checks.
+- Extended static checking to imported signatures from aliased modules and local packages.
+- Updated Supplier Reconciliation and added four Learn NexPro lessons.
+
 ## v8.0.0
 
 - Completed the 7.1–8.0 scientific Python roadmap with optional local adapters.

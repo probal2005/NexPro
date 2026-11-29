@@ -1,15 +1,17 @@
-# NexPro 8.0 language inventory
+# NexPro 8.7 language inventory
 
 Use this alongside the [formal grammar](../docs/grammar.md) and the [language reference](../docs/language.md).
 
 ## Values and syntax
 
-- Eight literal types: integer, float, string, boolean, list, tuple, dictionary, and null. Other values include decimal, date, record, function, class, object, interface, exception, set, iterator, queue, linked list, heap, and deque.
+- Eight literal types: integer, float, string, boolean, list, tuple, dictionary, and null. Other values include decimal, date, record, function, class, object, enum variant, interface, exception, set, iterator, queue, linked list, heap, and deque.
 - Operators cover seven arithmetic forms, six comparisons, three logical forms, and null coalescing. Unary signs reuse the arithmetic symbols. Member, index, and optional access are postfix expressions.
-- Statements cover assignment, global assignment, destructuring, pass, output, branching, loops and loop control, matching, assertions, return, yield, try/catch/finally, throw, rethrow, and standalone calls.
-- Top-level declarations cover functions, generators, records, classes, interfaces, exceptions, type aliases, imports, and exports.
+- Statements cover assignment, typed bindings, global assignment, destructuring, pass, output, branching, loops and loop control, matching, assertions, return, yield, try/catch/finally, throw, rethrow, and standalone calls.
+- Top-level declarations cover functions, generators, records, classes, interfaces, enums, exceptions, type aliases, imports, and exports.
 
 See [types and literals](03-data-types.md), [arithmetic](05-arithmetic.md), [comparisons](06-comparisons.md), [logic](07-logic.md), and [optional access](42-optional-access.md).
+
+See [typed bindings](70-typed-bindings.md), [narrowing](71-type-narrowing.md), [interfaces and generics](72-interfaces-and-generics.md), and [enums and imports](73-enums-and-imports.md).
 
 ## Built-in functions
 

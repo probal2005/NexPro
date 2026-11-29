@@ -63,7 +63,7 @@ from nexpro.ast import (
     Program,
     Expression,
     Assign,
-    Pass, GlobalAssign, Spread,
+    Pass, GlobalAssign, Spread, Let, Enum,
     Destructure,
     Variable,
     String,
@@ -117,6 +117,7 @@ class Parser:
         self.current = self.tokens[0]
         self.type_aliases = {}
         self.annotation_users = []
+        self.type_parameters = ()
         self.in_generator = False
         self.catch_depth = 0
 
@@ -551,10 +552,26 @@ class Parser:
                 args.append(self.type_annotation())
             self.expect(RBRACKET, "Expected ']' after collection type")
             return name, tuple(args), self.match(QUESTION)
-        return name + "?" if self.match(QUESTION) else name
+        nullable = self.match(QUESTION)
+        if name in self.type_parameters:
+            return "variable", (name,), nullable
+        return name + "?" if nullable else name
 
     def function(self, *, record=False, nested=False, generator=False):
         name = self.expect(IDENTIFIER, "Expected record name" if record else "Expected function name")
+        outer_types = self.type_parameters
+        type_parameters = []
+        if not record and self.match(LBRACKET):
+            while True:
+                item = self.expect(IDENTIFIER, "Expected a type parameter")
+                if not item.value[0].isupper() or item.value in type_parameters:
+                    raise ParserError("Type parameters must be unique and start with an uppercase letter",
+                                      item.line, item.column, self.filename)
+                type_parameters.append(item.value)
+                if not self.match(COMMA):
+                    break
+            self.expect(RBRACKET, "Expected ']' after type parameters")
+        self.type_parameters = tuple(type_parameters)
         self.expect(LPAREN, "Expected '(' after function name")
         variadic = keyword_rest = None
         parameters = []
@@ -620,6 +637,7 @@ class Parser:
                 rules.append((label.value, condition, message.value))
             declaration = Record(name.value, parameters, defaults, annotations, rules)
             self.annotation_users.append(declaration)
+            self.type_parameters = outer_types
             return declaration
 
         return_type = self.type_annotation() if self.match(ARROW) else None
@@ -641,6 +659,8 @@ class Parser:
             self.in_generator, self.catch_depth = previous
         self.expect(END, "Expected 'end' after function body")
         declaration = Function(name.value, parameters, body, defaults, annotations, return_type)
+        self.type_parameters = outer_types
+        declaration.type_parameters = tuple(type_parameters)
         declaration.variadic = variadic
         declaration.keyword_rest = keyword_rest
         declaration.nested = nested
@@ -694,7 +714,7 @@ class Parser:
         def expand(annotation):
             if isinstance(annotation, tuple):
                 name, args, nullable = annotation
-                return name, tuple(map(expand, args)), nullable
+                return annotation if name == "variable" else (name, tuple(map(expand, args)), nullable)
             name = annotation.removesuffix("?")
             if name not in self.type_aliases:
                 return annotation
@@ -715,6 +735,13 @@ class Parser:
                     (mode, expand(pattern) if mode == "is" else pattern, binding, body)
                     for mode, pattern, binding, body in node.cases
                 ]
+            elif isinstance(node, Let):
+                node.annotation = expand(node.annotation)
+            elif isinstance(node, Interface):
+                node.signatures = {
+                    method: (tuple((name, expand(annotation)) for name, annotation in params), expand(result))
+                    for method, (params, result) in node.signatures.items()
+                }
             elif isinstance(node, Record):
                 node.field_types = {name: expand(t) for name, t in node.field_types.items()}
             else:
@@ -760,6 +787,7 @@ class Parser:
     def interface_declaration(self):
         name = self.expect(IDENTIFIER, "Expected an interface name")
         methods = []
+        signatures = {}
         while not self.check(END) and not self.is_end():
             token = self.expect(IDENTIFIER, "Expected 'method' in interface")
             if token.value != "method":
@@ -769,8 +797,41 @@ class Parser:
                 raise ParserError("Interface methods must be public and unique",
                                   method.line, method.column, self.filename)
             methods.append(method.value)
+            if self.match(LPAREN):
+                parameters = {}
+                if not self.check(RPAREN):
+                    while True:
+                        parameter = self.expect(IDENTIFIER, "Expected an interface parameter")
+                        if parameter.value == "self" or parameter.value in parameters:
+                            raise ParserError("Interface parameters must be unique and omit self",
+                                              parameter.line, parameter.column, self.filename)
+                        self.expect(COLON, "Expected a type for the interface parameter")
+                        parameters[parameter.value] = self.type_annotation()
+                        if not self.match(COMMA):
+                            break
+                self.expect(RPAREN, "Expected ')' after interface parameters")
+                self.expect(ARROW, "Expected a return annotation for a typed interface method")
+                signatures[method.value] = (tuple(parameters.items()), self.type_annotation())
         self.expect(END, "Expected 'end' after interface")
-        return Interface(name.value, methods)
+        declaration = Interface(name.value, methods, signatures)
+        self.annotation_users.append(declaration)
+        return declaration
+
+    def enum_declaration(self):
+        name = self.expect(IDENTIFIER, "Expected an enum name")
+        variants = []
+        while not self.check(END) and not self.is_end():
+            marker = self.expect(IDENTIFIER, "Expected 'variant' in enum")
+            if marker.value != "variant":
+                raise ParserError("Expected 'variant' in enum", marker.line, marker.column, self.filename)
+            variant = self.expect(IDENTIFIER, "Expected a variant name")
+            if variant.value in variants:
+                raise ParserError(f"Duplicate variant '{variant.value}'", variant.line, variant.column, self.filename)
+            variants.append(variant.value)
+        if not variants:
+            raise ParserError("An enum needs at least one variant", name.line, name.column, self.filename)
+        self.expect(END, "Expected 'end' after enum")
+        return Enum(name.value, variants)
 
     def class_declaration(self):
         name = self.expect(IDENTIFIER, "Expected a class name")
@@ -811,6 +872,10 @@ class Parser:
         return Class(name.value, parent, methods, abstract, interfaces)
 
     def parse_statement(self, in_function, top_level, in_loop):
+        if top_level and self.check(IDENTIFIER) and self.current.value == "enum" and self.peek().type == IDENTIFIER:
+            self.advance()
+            return self.enum_declaration()
+
         if top_level and self.check(IDENTIFIER) and self.current.value == "interface" and self.peek().type == IDENTIFIER:
             self.advance()
             return self.interface_declaration()
@@ -942,6 +1007,15 @@ class Parser:
             if token.value == "pass" and following.type not in (ASSIGN, DOT, LBRACKET, LPAREN, QUESTION):
                 self.advance()
                 return Pass()
+            if token.value == "let" and following.type == IDENTIFIER:
+                self.advance()
+                name = self.expect(IDENTIFIER, "Expected a local variable name")
+                self.expect(COLON, "Expected a variable type")
+                annotation = self.type_annotation()
+                self.expect(ASSIGN, "Expected '=' after the type")
+                declaration = Let(name.value, annotation, self.expression())
+                self.annotation_users.append(declaration)
+                return declaration
             if token.value == "global" and following.type == IDENTIFIER:
                 self.advance()
                 name = self.expect(IDENTIFIER, "Expected global variable name")
@@ -1038,9 +1112,9 @@ class Parser:
                 statements.append(self.statement(top_level=True))
 
         for statement in statements:
-            if isinstance(statement, (Record, Class, Interface)) and statement.name in self.type_aliases:
+            if isinstance(statement, (Record, Class, Interface, Enum)) and statement.name in self.type_aliases:
                 _, name = self.type_aliases[statement.name]
-                raise ParserError("Type alias conflicts with a record or class name", name.line, name.column, self.filename)
+                raise ParserError("Type alias conflicts with a type declaration", name.line, name.column, self.filename)
         self.resolve_type_aliases()
         return Program(statements)
 

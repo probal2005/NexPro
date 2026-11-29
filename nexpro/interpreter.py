@@ -15,7 +15,7 @@ from nexpro.ast import (
     Try,
     Throw, Rethrow, ExceptionDeclaration,
     Assign,
-    Pass, GlobalAssign, Spread,
+    Pass, GlobalAssign, Spread, Let, Enum,
     Destructure,
     Variable,
     String,
@@ -52,7 +52,7 @@ from nexpro.libraries import MODULES
 from nexpro.errors import EXECUTION_ERRORS
 from nexpro.errors import RuntimeError as NexProRuntimeError
 from nexpro.runtime import Runtime
-from nexpro.standard import _FunctionValue, _lexical_binding, _Iterator, _Class, _Instance, _Interface, _exception_constructor, _exception_matches, _invoke_method, _decorate, _bindings, _display_text, _matches_type, _matches_value, _binary_value, _unary_number, _Record, _read_index, _optional_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
+from nexpro.standard import _FunctionValue, _Enum, _method_identity, _lexical_binding, _Iterator, _Class, _Instance, _Interface, _exception_constructor, _exception_matches, _invoke_method, _decorate, _bindings, _display_text, _matches_type, _matches_value, _binary_value, _unary_number, _Record, _read_index, _optional_index, _check_record_rule, _check_function_type, _error_code, _error_record, _record_field, _record_from_dict, _record_nested_types, _nested_record_error, _convert_record_fields, _record_set_field, _throw, _to_int, _type_of
 
 
 class _ReturnFromFunction(Exception):
@@ -153,7 +153,7 @@ class Interpreter:
                 if module.exports is None and module.globals.exists(node.name):
                     return module.globals.get(node.name)
                 exported = module.visible_function(node.name)
-                if isinstance(exported, (_FunctionValue, _Interface)):
+                if isinstance(exported, (_FunctionValue, _Interface, _Enum)):
                     return exported
                 if isinstance(exported, Function):
                     return _FunctionValue(node.name, lambda args, named:
@@ -175,6 +175,10 @@ class Interpreter:
 
         elif isinstance(node, GlobalAssign):
             self.globals.set(node.name, self.visit(node.value))
+            return None
+
+        elif isinstance(node, Let):
+            self.runtime.variables.declare(node.name, node.annotation, self.visit(node.value), self.resolve_annotation)
             return None
 
         elif isinstance(node, Assign):
@@ -310,13 +314,25 @@ class Interpreter:
         elif isinstance(node, Binary):
             return self.visit_binary(node)
 
+        elif isinstance(node, Enum):
+            self.functions[node.name] = _Enum(node.name, node.variants)
+            return None
+
         elif isinstance(node, Interface):
-            self.functions[node.name] = _Interface(node.name, node.methods)
+            self.functions[node.name] = _Interface(node.name, node.methods, node.signatures, self.resolve_annotation)
             return None
 
         elif isinstance(node, Class):
             parent = self.resolve_annotation(node.parent) if node.parent else None
-            methods = {method.name: self.function_value(method, None) for method in node.methods}
+            methods = {}
+            for method in node.methods:
+                value = self.function_value(method, None)
+                params = tuple((name, method.parameter_types.get(name)) for name in method.parameters[1:])
+                if (method.return_type is not None and all(kind is not None for _, kind in params)
+                        and not (method.variadic or method.keyword_rest or method.type_parameters)):
+                    signature = params, method.return_type
+                    value.signature = lambda signature=signature: _method_identity(signature, self.resolve_annotation)
+                methods[method.name] = value
             interfaces = [self.resolve_annotation(item) for item in node.interfaces]
             self.functions[node.name] = _Class(node.name, parent, methods, node.abstract, interfaces)
             return None
@@ -437,7 +453,7 @@ class Interpreter:
             return self.globals.get(node.name)
         if node.name in self.functions:
             value = self.functions[node.name]
-            if isinstance(value, (_FunctionValue, _Interface)):
+            if isinstance(value, (_FunctionValue, _Interface, _Enum)):
                 return value
             return _FunctionValue(node.name, lambda args, named: self.call_function(node.name, args, named, node))
         return self.globals.get(node.name)
@@ -537,7 +553,7 @@ class Interpreter:
         alias, _, name = annotation.rpartition(".")
         module = self.get_module(alias) if alias else self
         definition = module.visible_function(name) if alias else module.functions.get(name)
-        if isinstance(definition, (_Class, _Interface)):
+        if isinstance(definition, (_Class, _Interface, _Enum)):
             return definition
         return self.resolve_record_type(annotation)[1]
 
@@ -587,8 +603,8 @@ class Interpreter:
             if allow_builtin and name in self.builtins:
                 return _call_builtin(name, self.builtins[name], arguments, named)
             raise NexProRuntimeError(f"Undefined function '{node.name}'")
-        if isinstance(function, _Interface):
-            raise TypeError("An interface cannot be instantiated.")
+        if isinstance(function, (_Interface, _Enum)):
+            raise TypeError("This type cannot be called as a function.")
         if isinstance(function, _FunctionValue):
             return function.invoke(arguments, named)
         if callable(function):
@@ -773,5 +789,5 @@ class Interpreter:
 
     def check_function_type(self, function, parameter, expected, value):
         return _check_function_type(
-            function.name, parameter, expected, value, self.resolve_annotation,
+            function.name, parameter, expected, value, self.resolve_annotation, self.runtime.variables.type_arguments,
         )

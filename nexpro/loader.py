@@ -2,7 +2,7 @@
 
 from posixpath import dirname, isabs, join, normpath
 
-from nexpro.ast import Class, ExceptionDeclaration, Export, Function, Interface, Import, Module, Program
+from nexpro.ast import Class, Enum, ExceptionDeclaration, Export, Function, Interface, Import, Module, Program
 from nexpro.libraries import MODULES
 from nexpro.errors import ImportError, SourceError
 from nexpro.lexer import Lexer
@@ -35,7 +35,7 @@ def load_program(entry, read_source, filename_for=str, packages=None):
                 except SourceError as error:
                     error.locate(source)
                     raise
-                declarations = {node.name for node in tree.statements if isinstance(node, (Function, Class, Interface, ExceptionDeclaration))}
+                declarations = {node.name for node in tree.statements if isinstance(node, (Function, Class, Interface, Enum, ExceptionDeclaration))}
                 visible = set()
                 for node in tree.statements:
                     if isinstance(node, Export):

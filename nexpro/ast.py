@@ -60,6 +60,19 @@ class Pass(Statement):
     pass
 
 
+class Let(Statement):
+    def __init__(self, name, annotation, value):
+        self.name = name
+        self.annotation = annotation
+        self.value = value
+
+
+class Enum(Statement):
+    def __init__(self, name, variants):
+        self.name = name
+        self.variants = variants
+
+
 class GlobalAssign(Statement):
     def __init__(self, name, value):
         self.name = name
@@ -136,6 +149,7 @@ class Function(Statement):
         self.parameters = parameters
         self.defaults = defaults
         self.parameter_types = parameter_types or {}
+        self.type_parameters = ()
         self.variadic = None
         self.keyword_rest = None
         self.nested = False
@@ -146,9 +160,10 @@ class Function(Statement):
 
 
 class Interface(Statement):
-    def __init__(self, name, methods):
+    def __init__(self, name, methods, signatures=None):
         self.name = name
         self.methods = methods
+        self.signatures = signatures or {}
 
 
 class Class(Statement):

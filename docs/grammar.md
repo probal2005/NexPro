@@ -1,15 +1,17 @@
 # NexPro grammar
 
 ```text
-program        -> (import | export | function | generator | record | class | interface | exception | type_alias | statement)* EOF
+program        -> (import | export | function | generator | record | class | interface | exception | enum | type_alias | statement)* EOF
 import         -> "import" STRING ("as" IDENTIFIER)?
 export         -> "export" IDENTIFIER ("," IDENTIFIER)*
-function       -> "function" IDENTIFIER "(" parameters? ")" ("->" type)? decorators? function_body "end"
+function       -> "function" IDENTIFIER type_parameters? "(" parameters? ")" ("->" type)? decorators? function_body "end"
+type_parameters -> "[" IDENTIFIER ("," IDENTIFIER)* "]"
 decorators     -> "decorated" "by" expression ("," expression)*
 generator      -> "generator" function
 class          -> "class" IDENTIFIER ("extends" qualified)? ("implements" qualified ("," qualified)*)?
                   (function | "abstract" IDENTIFIER)* "end"
-interface      -> "interface" IDENTIFIER ("method" IDENTIFIER)* "end"
+interface      -> "interface" IDENTIFIER ("method" IDENTIFIER ("(" parameters? ")" "->" type)?)* "end"
+enum           -> "enum" IDENTIFIER ("variant" IDENTIFIER)+ "end"
 qualified      -> IDENTIFIER ("." IDENTIFIER)?
 exception      -> "exception" IDENTIFIER
 record         -> "record" IDENTIFIER "(" fields? ")" rule*
@@ -26,6 +28,7 @@ parameter      -> IDENTIFIER (":" type)? ("=" expression)?
 function_body  -> statement*
 block          -> statement*
 statement      -> assignment
+                | "let" IDENTIFIER ":" type "=" expression
                 | "global" IDENTIFIER "=" expression
                 | "pass"
                 | function | generator

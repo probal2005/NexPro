@@ -162,12 +162,108 @@ def _default_lookup(mapping, key, default):
 _METHOD_CONTEXT = ContextVar("nexpro_method", default=None)
 
 
+class _EnumCase:
+    _nexpro_type = "enum_value"
+
+    def __init__(self, enum, name):
+        self.enum = enum
+        self.name = name
+
+    def __repr__(self):
+        return f"{self.enum.name}.{self.name}"
+
+
+class _Enum:
+    _nexpro_type = "enum"
+
+    def __init__(self, name, variants):
+        self.name = name
+        self.variants = {variant: _EnumCase(self, variant) for variant in variants}
+
+    def read(self, name):
+        if name not in self.variants:
+            raise KeyError(f"Enum '{self.name}' has no variant '{name}'")
+        return self.variants[name]
+
+    def contains(self, instance):
+        return isinstance(instance, _EnumCase) and instance.enum is self
+
+
+def _identity_union(identities):
+    members = frozenset(member for identity in identities for member in
+                        (identity[1] if isinstance(identity, tuple) and identity[0] == "union" else (identity,)))
+    return next(iter(members)) if len(members) == 1 else ("union", members)
+
+
+def _type_identity(annotation, resolve):
+    if isinstance(annotation, str):
+        base = annotation.removesuffix("?")
+        identity = base if base in RECORD_FIELD_TYPES else resolve(base)
+        nullable = annotation.endswith("?")
+    else:
+        kind, args, nullable = annotation
+        if kind == "variable":
+            identity = kind, args
+        else:
+            identities = tuple(_type_identity(arg, resolve) for arg in args)
+            identity = _identity_union(identities) if kind == "union" else (kind, identities)
+    return _identity_union((identity, "null")) if nullable else identity
+
+
+def _method_identity(signature, resolve):
+    parameters, result = signature
+    return tuple((name, _type_identity(annotation, resolve)) for name, annotation in parameters), _type_identity(result, resolve)
+
+
+class _TypedScope(dict):
+    def __init__(self, values=()):
+        super().__init__(values)
+        self.annotations = {}
+        self.type_arguments = {}
+
+    def declare(self, name, annotation, value, resolve):
+        if name in self.annotations:
+            previous, _ = self.annotations[name]
+            if previous != annotation:
+                raise _CodedError("variable_type", f"Variable '{name}' already has an annotation.")
+        self.validate(name, value, annotation, resolve)
+        self.annotations[name] = annotation, resolve
+        super().__setitem__(name, value)
+
+    def validate(self, name, value, annotation, resolve):
+        trial = dict(self.type_arguments)
+        failure = _annotation_failure(annotation, value, resolve, name, trial)
+        if failure:
+            expected, actual, path = failure
+            raise _CodedError("variable_type", f"Variable '{path}' expects {expected}, got {actual}",
+                              {"variable": name, "path": path, "expected": expected, "actual": actual})
+        self.type_arguments.update(trial)
+
+    def __setitem__(self, name, value):
+        if name in self.annotations:
+            self.validate(name, value, *self.annotations[name])
+        super().__setitem__(name, value)
+
+    def update(self, values):
+        for name, value in values.items():
+            if name in self.annotations:
+                self.validate(name, value, *self.annotations[name])
+        super().update(values)
+
+    def clear(self):
+        super().clear()
+        self.annotations.clear()
+        self.type_arguments.clear()
+
+
 class _Interface:
     _nexpro_type = "interface"
 
-    def __init__(self, name, methods):
+    def __init__(self, name, methods, signatures=None, resolve=None):
         self.name = name
         self.methods = frozenset(methods)
+        self.signatures = signatures or {}
+        self.resolve = resolve
 
     def contains(self, instance):
         return isinstance(instance, _Instance) and self in instance.kind.interfaces
@@ -189,6 +285,15 @@ class _Class(_FunctionValue):
         self.interfaces = set(interfaces).union(inherited_interfaces)
         missing = {name for interface in self.interfaces for name in interface.methods if self.method(name) is None}
         self.abstract = (inherited - methods.keys()) | set(abstract) | missing
+        for interface in self.interfaces:
+            for name, expected in interface.signatures.items():
+                method = self.method(name)
+                if method is None or name in self.abstract:
+                    continue
+                actual = getattr(method[1], "signature", None)
+                if actual is None or actual() != _method_identity(expected, interface.resolve):
+                    raise _CodedError("interface_signature", f"Method '{self.name}.{name}' does not match interface '{interface.name}'.")
+
 
     def method(self, name):
         if name in self.methods:
@@ -500,6 +605,8 @@ def _annotation_name(annotation):
     if isinstance(annotation, str):
         return annotation
     name, args, nullable = annotation
+    if name == "variable":
+        return args[0] + ("?" if nullable else "")
     if name == "union":
         combined = " | ".join(map(_annotation_name, args))
         return f"({combined})?" if nullable else combined
@@ -511,12 +618,12 @@ def _annotation_names(annotation):
         name = annotation.removesuffix("?")
         if name not in RECORD_FIELD_TYPES:
             yield name
-    else:
+    elif annotation[0] != "variable":
         for argument in annotation[1]:
             yield from _annotation_names(argument)
 
 
-def _annotation_failure(annotation, value, resolve, path):
+def _annotation_failure(annotation, value, resolve, path, bindings=None):
     actual = _type_of(value)
     if isinstance(annotation, str):
         base = annotation.removesuffix("?")
@@ -527,11 +634,13 @@ def _annotation_failure(annotation, value, resolve, path):
                 return None
         else:
             definition = resolve(base)
-            if isinstance(definition, (_Class, _Interface)):
+            if isinstance(definition, (_Class, _Interface, _Enum)):
                 if definition.contains(value):
                     return None
                 if isinstance(value, _Instance):
                     actual = value.kind.name
+                if isinstance(value, _EnumCase):
+                    actual = value.enum.name
             if isinstance(value, _Record):
                 if value.definition is definition:
                     return None
@@ -540,32 +649,48 @@ def _annotation_failure(annotation, value, resolve, path):
         name, arguments, nullable = annotation
         if value is None and nullable:
             return None
-        if name == "union":
-            if any(_annotation_failure(option, value, resolve, path) is None for option in arguments):
+        if name == "variable":
+            if bindings is None:
                 return None
+            variable = arguments[0]
+            identity = (value.definition if isinstance(value, _Record) else
+                        value.kind if isinstance(value, _Instance) else
+                        value.enum if isinstance(value, _EnumCase) else type(value))
+            display = getattr(identity, "name", actual)
+            previous = bindings.setdefault(variable, (identity, display))
+            if previous[0] is identity:
+                return None
+            return previous[1], display, path
+        if name == "union":
+            for option in arguments:
+                trial = None if bindings is None else dict(bindings)
+                if _annotation_failure(option, value, resolve, path, trial) is None:
+                    if bindings is not None:
+                        bindings.update(trial)
+                    return None
         elif actual == name:
             if name == "list":
                 for index, item in enumerate(value):
-                    failure = _annotation_failure(arguments[0], item, resolve, f"{path}[{index}]")
+                    failure = _annotation_failure(arguments[0], item, resolve, f"{path}[{index}]", bindings)
                     if failure:
                         return failure
             else:
                 for key, item in value.items():
                     entry = f"{path}[{key!r}]"
-                    failure = (_annotation_failure(arguments[0], key, resolve, f"{entry}.key")
-                               or _annotation_failure(arguments[1], item, resolve, entry))
+                    failure = (_annotation_failure(arguments[0], key, resolve, f"{entry}.key", bindings)
+                               or _annotation_failure(arguments[1], item, resolve, entry, bindings))
                     if failure:
                         return failure
             return None
     return _annotation_name(annotation), actual, path
 
 
-def _check_function_type(function, parameter, expected, value, resolve):
+def _check_function_type(function, parameter, expected, value, resolve, bindings=None):
     if not isinstance(expected, str):
         definitions = {name: resolve(name) for name in dict.fromkeys(_annotation_names(expected))}
         resolve = definitions.__getitem__
     root = parameter if parameter is not None else "return"
-    failure = _annotation_failure(expected, value, resolve, root)
+    failure = _annotation_failure(expected, value, resolve, root, bindings)
     if failure:
         expected, actual, path = failure
         slot = "Return value" if parameter is None else f"Parameter '{parameter}'"
@@ -629,6 +754,8 @@ def _check_record_rule(name, rule, condition, message):
 
 
 def _record_field(record, name):
+    if isinstance(record, _Enum):
+        return record.read(name)
     if isinstance(record, _Instance):
         return record.read(name)
     if not isinstance(record, _Record):
@@ -714,6 +841,8 @@ _BINARY_OPERATORS = {
 
 def _binary_value(symbol, left, right):
     if type(left) is Decimal or type(right) is Decimal:
+        if symbol in ("==", "!=") and (left is None or right is None):
+            return _BINARY_OPERATORS[symbol](left, right)
         if type(left) not in (Decimal, int) or type(right) not in (Decimal, int):
             raise TypeError("Decimal operations require decimal or integer operands.")
         if symbol not in _BINARY_OPERATORS:

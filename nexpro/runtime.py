@@ -6,6 +6,7 @@ Author: Probal Dhali
 """
 
 from nexpro.errors import RuntimeError as NexProRuntimeError
+from nexpro.standard import _TypedScope
 
 
 class Runtime:
@@ -17,7 +18,7 @@ class Runtime:
 
     def __init__(self):
 
-        self.variables = {}
+        self.variables = _TypedScope()
 
     # ------------------------------------------
 

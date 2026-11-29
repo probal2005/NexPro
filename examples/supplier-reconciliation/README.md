@@ -1,6 +1,6 @@
 # Supplier reconciliation
 
-This NexPro 6.8 example validates supplier and stock catalog CSVs, joins
+This NexPro 8.7 example validates supplier and stock catalog CSVs, joins
 them by SKU, and reports accepted IDs, rejected rows with reasons, and
 unmatched SKUs. Its decimal total includes invoices and subtracts credit
 notes. The report also identifies overdue matched rows.
@@ -8,12 +8,13 @@ notes. The report also identifies overdue matched rows.
 From the repository root, run the sample through either execution mode:
 
 ```sh
+nexpro check --types examples/supplier-reconciliation/main.pa
 nexpro run examples/supplier-reconciliation/main.pa < examples/supplier-reconciliation/sample.json
 nexpro compile examples/supplier-reconciliation/main.pa -o supplier.py
 python supplier.py < examples/supplier-reconciliation/sample.json
 ```
 
-Both commands report three accepted rows, four rejected rows, one unmatched
+Both execution modes report three accepted rows, four rejected rows, one unmatched
 SKU, and an exact total of `2.75`. To use the Playground, paste [main.pa](main.pa)
 into the editor and paste [sample.json](sample.json) into **Program input**.
 

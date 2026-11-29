@@ -4,7 +4,7 @@ from inspect import getsource
 
 from nexpro import data_builtins, host, interop, libraries, standard
 from nexpro.ast import (
-    Member, OptionalMember, OptionalIndex, Module, Slice, Assert, Assign, Pass, GlobalAssign, Spread, Destructure, Binary, Boolean, Call, Function, Class, Interface, If, Match, Null, Number, Record, Return, Say, String,
+    Member, OptionalMember, OptionalIndex, Module, Slice, Assert, Assign, Pass, GlobalAssign, Spread, Destructure, Binary, Boolean, Call, Function, Class, Interface, Let, Enum, If, Match, Null, Number, Record, Return, Say, String,
     Unary, Variable, While, Index, ListLiteral, TupleLiteral, Yield, ListComprehension, DictionaryComprehension, Interpolation, For, Break, Continue, Logical, Coalesce, Lambda, Dictionary, SetItem, Try, Throw, Rethrow, ExceptionDeclaration,
 )
 from nexpro.errors import EXECUTION_ERRORS
@@ -22,7 +22,7 @@ import sys
 
 # Supported runtime errors
 _source_map = {}
-_globals = {}
+_globals = _TypedScope()
 _functions = {}
 _aliases = {}
 _module_cache = {}
@@ -66,7 +66,7 @@ def _lambda_value(parameters, evaluate, captured):
 
 def _function_value(functions, name):
     entry = functions[name]
-    if isinstance(entry, (_FunctionValue, _Interface)):
+    if isinstance(entry, (_FunctionValue, _Interface, _Enum)):
         return entry
     return _FunctionValue(name, lambda arguments, named: _invoke(functions[name], name, arguments, named))
 
@@ -96,8 +96,8 @@ def _call(scope, globals_, functions, aliases, namespace, name, arguments, named
             return _invoke(definition, constructor, (), values, convert=True)
 
         return _call_builtin(name, lambda *args: _record_from_dict(invoke, *args), arguments, named)
-    if isinstance(entry, _Interface):
-        raise TypeError("An interface cannot be instantiated.")
+    if isinstance(entry, (_Interface, _Enum)):
+        raise TypeError("This type cannot be called as a function.")
     if isinstance(entry, _FunctionValue):
         return entry.invoke(arguments, named)
     if callable(entry):
@@ -107,10 +107,11 @@ def _call(scope, globals_, functions, aliases, namespace, name, arguments, named
 
 def _invoke(entry, name, arguments, named, convert=False):
     parameters, default_count, function, _, validate_return, variadic, keyword_rest, generator = entry
-    value = function(_argument_scope(name, parameters, default_count, arguments, named, variadic, keyword_rest), convert)
+    scope = _TypedScope(_argument_scope(name, parameters, default_count, arguments, named, variadic, keyword_rest))
+    value = function(scope, convert)
     if generator:
         return _Iterator(value)
-    return validate_return(value) if validate_return is not None else value
+    return validate_return(value, scope.type_arguments) if validate_return is not None else value
 
 
 def _record_definition(functions, aliases, alias, name):
@@ -130,15 +131,15 @@ def _resolve_annotation(functions, aliases, annotation):
     alias, _, name = annotation.rpartition(".")
     target = _module(aliases, alias)[1] if alias else functions
     definition = target.get(name)
-    if isinstance(definition, (_Class, _Interface)):
+    if isinstance(definition, (_Class, _Interface, _Enum)):
         return definition
     return _record_definition(functions, aliases, alias or None, name)[2]
 
 
-def _validate_function_value(functions, aliases, function, parameter, expected, value):
+def _validate_function_value(functions, aliases, function, parameter, expected, value, bindings):
     return _check_function_type(
         function, parameter, expected, value,
-        lambda annotation: _resolve_annotation(functions, aliases, annotation),
+        lambda annotation: _resolve_annotation(functions, aliases, annotation), bindings,
     )
 
 
@@ -150,17 +151,17 @@ def _convert_nested_record(functions, aliases, field, annotation, values):
         raise _nested_record_error(field, _error_code(error), str(error), getattr(error, "details", None)) from error
 
 
-def _named_member(scope, globals_, aliases, owner, field):
+def _named_member(scope, globals_, functions, aliases, owner, field):
     if owner in aliases:
         values, functions = aliases[owner]
         if values is not None and field in values:
             return values[field]
-        if isinstance(functions.get(field), (tuple, _FunctionValue, _Interface)):
+        if isinstance(functions.get(field), (tuple, _FunctionValue, _Interface, _Enum)):
             return _function_value(functions, field)
         if values is None:
             raise ValueError(f"Module has no exported value '{field}'")
         return _get({}, values, field)
-    return _record_field(_get(scope, globals_, owner), field)
+    return _record_field(_get(scope, globals_, owner, functions), field)
 
 
 def _record_owner(scope, globals_, aliases, owner):
@@ -285,7 +286,7 @@ def _expression(node, lines, indent, allow_missing=False):
         value = f"_get(_scope, _globals, {node.name!r}, _functions)"
     elif isinstance(node, Member):
         if isinstance(node.sequence, Variable):
-            value = f"_named_member(_scope, _globals, _aliases, {node.sequence.name!r}, {node.name!r})"
+            value = f"_named_member(_scope, _globals, _functions, _aliases, {node.sequence.name!r}, {node.name!r})"
         else:
             sequence = _expression(node.sequence, lines, indent)
             value = f"_record_field({sequence}, {node.name!r})"
@@ -386,6 +387,10 @@ def _statements(statements, lines, indent, method_table=None):
         elif isinstance(statement, Destructure):
             value = _expression(statement.value, lines, indent)
             lines.emit(f"{indent}_scope.update(_bindings({statement.names!r}, {value}))", statement)
+        elif isinstance(statement, Let):
+            value = _expression(statement.value, lines, indent)
+            lines.emit(f"{indent}_scope.declare({statement.name!r}, {statement.annotation!r}, {value}, "
+                       "lambda name: _resolve_annotation(_functions, _aliases, name))", statement)
         elif isinstance(statement, Assign):
             value = _expression(statement.value, lines, indent)
             lines.append(f"{indent}_scope[{statement.variable.name!r}] = {value}")
@@ -495,8 +500,12 @@ def _statements(statements, lines, indent, method_table=None):
             lines.append(f"{indent}break")
         elif isinstance(statement, Continue):
             lines.append(f"{indent}continue")
+        elif isinstance(statement, Enum):
+            lines.emit(f"{indent}_functions[{statement.name!r}] = _Enum({statement.name!r}, {statement.variants!r})", statement)
         elif isinstance(statement, Interface):
-            lines.emit(f"{indent}_functions[{statement.name!r}] = _Interface({statement.name!r}, {statement.methods!r})", statement)
+            lines.emit(f"{indent}_functions[{statement.name!r}] = "
+                       f"_Interface({statement.name!r}, {statement.methods!r}, {statement.signatures!r}, "
+                       "lambda name: _resolve_annotation(_functions, _aliases, name))", statement)
         elif isinstance(statement, Class):
             methods = f"_methods_{len(lines)}"
             lines.append(f"{indent}{methods} = {{}}")
@@ -517,8 +526,9 @@ def _statements(statements, lines, indent, method_table=None):
                 lines.append(f"{body_indent}if False: yield None")
             if statement.nested:
                 lines.append(f"{body_indent}_supplied = _scope")
-                lines.append(f"{body_indent}_scope = {{key: item for key, item in _captured.items() if key not in {tuple(statement.parameters)!r}}}")
+                lines.append(f"{body_indent}_scope = _TypedScope({{key: item for key, item in _captured.items() if key not in {tuple(statement.parameters)!r}}})")
                 lines.append(f"{body_indent}_scope.update(_supplied)")
+                lines.append(f"{body_indent}_scope.type_arguments = _supplied.type_arguments")
             if isinstance(statement, Record):
                 lines.append(f"{body_indent}_field_types = {statement.field_types!r}")
                 lines.append(
@@ -555,7 +565,7 @@ def _statements(statements, lines, indent, method_table=None):
                 for parameter, expected in statement.parameter_types.items():
                     lines.append(
                         f"{body_indent}_validate_function_value(_functions, _aliases, {statement.name!r}, "
-                        f"{parameter!r}, {expected!r}, _scope[{parameter!r}])"
+                        f"{parameter!r}, {expected!r}, _scope[{parameter!r}], _scope.type_arguments)"
                     )
                 _statements(statement.body, lines, body_indent)
                 lines.append(f"{body_indent}return None")
@@ -563,8 +573,8 @@ def _statements(statements, lines, indent, method_table=None):
             validate_return = "None"
             if statement.return_type is not None:
                 validate_return = (
-                    f"lambda value: _validate_function_value(_functions, _aliases, "
-                    f"{statement.name!r}, None, {statement.return_type!r}, value)"
+                    f"lambda value, bindings: _validate_function_value(_functions, _aliases, "
+                    f"{statement.name!r}, None, {statement.return_type!r}, value, bindings)"
                 )
             entry = (
                 f"({tuple(statement.parameters)!r}, {len(statement.defaults)}, {name}, "
@@ -575,6 +585,13 @@ def _statements(statements, lines, indent, method_table=None):
                 binding = f"_binding_{len(lines)}"
                 temporary = f"{{{statement.name!r}: {entry}}}"
                 lines.append(f"{indent}{binding} = _function_value({temporary}, {statement.name!r})")
+                if method_table:
+                    params = tuple((key, statement.parameter_types.get(key)) for key in statement.parameters[1:])
+                    if (statement.return_type is not None and all(kind is not None for _, kind in params)
+                            and not (statement.variadic or statement.keyword_rest or statement.type_parameters)):
+                        signature = params, statement.return_type
+                        lines.append(f"{indent}{binding}.signature = lambda: _method_identity({signature!r}, "
+                                     "lambda name: _resolve_annotation(_functions, _aliases, name))")
                 decorators = [_expression(item, lines, indent) for item in statement.decorators]
                 for decorator in reversed(decorators):
                     lines.emit(f"{indent}{binding} = _decorate({decorator}, {binding})", statement)
@@ -595,7 +612,7 @@ def compile_program(program):
     lines.modules = {path: f"_module_{i}" for i, path in enumerate(modules)}
     for path, body in modules.items():
         lines.append(f"        def {lines.modules[path]}():")
-        lines.append("            _scope = _globals = {}")
+        lines.append("            _scope = _globals = _TypedScope()")
         lines.append("            _functions = {}")
         lines.append("            _aliases = {}")
         _statements(body, lines, "            ")

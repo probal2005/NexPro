@@ -54,7 +54,7 @@ def run_file(filename, trace=None, project_root=None, graph=None):
     Interpreter(trace=trace).visit(load_program(Path(filename), project_root=project_root, graph=graph))
 
 
-def check_sources(source, whole_project, json_output):
+def check_sources(source, whole_project, json_output, check_types=False):
     errors = []
     fallback = source.absolute() if source else Path.cwd() / MANIFEST
     handled = (NexProError, OSError, UnicodeError, ValueError, RecursionError)
@@ -71,7 +71,11 @@ def check_sources(source, whole_project, json_output):
             paths.extend([project.entry, *sorted(project.tests.rglob("test_*.pa"))])
         for path in dict.fromkeys(paths):
             try:
-                load_program(path, project_root=project.root if project else None, graph=graph)
+                tree = load_program(path, project_root=project.root if project else None, graph=graph)
+                if check_types:
+                    from nexpro.typecheck import check_program
+
+                    errors.extend((error, path) for error in check_program(tree))
             except handled as error:
                 errors.append((error, path))
     except handled as error:
@@ -87,7 +91,7 @@ def check_sources(source, whole_project, json_output):
         for error in unique.values():
             print(error, file=sys.stderr)
     else:
-        print("Syntax OK")
+        print("Syntax and types OK" if check_types else "Syntax OK")
     return int(bool(unique))
 
 
@@ -151,6 +155,7 @@ def main(argv=None):
     check = commands.add_parser("check", help="Check syntax and imports without running")
     check.add_argument("source", type=Path, nargs="?")
     check.add_argument("--project", action="store_true", help="Also check the project entry and test files")
+    check.add_argument("--types", action="store_true", help="Check known and annotated types without running the program")
     check.add_argument("--json", action="store_true", help="Print machine-readable diagnostics")
     compiler = commands.add_parser("compile", help="Compile a NexPro program to Python")
     compiler.add_argument("source", type=Path, nargs="?")
@@ -183,7 +188,7 @@ def main(argv=None):
         return 0
 
     if args.command == "check":
-        return check_sources(args.source, args.project, args.json)
+        return check_sources(args.source, args.project, args.json, args.types)
 
     if args.command == "debug-adapter":
         from nexpro.debug_adapter import serve_debug_adapter

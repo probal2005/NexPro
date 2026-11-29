@@ -1,6 +1,6 @@
 # Learn NexPro
 
-Learn NexPro 8.0 in 69 numbered lessons, from your first program to a
+Learn NexPro 8.7 in 73 numbered lessons, from your first program to a
 SQLite-backed API and a local demand forecast. Start at lesson 01 or jump to the language, data, and API
 topics that fit your project.
 
@@ -117,6 +117,13 @@ Use the [advanced project lab](advanced-project-lab.md) to practice with ten liv
 67. [Charts and ordinary least squares](67-charts-and-statistics.md)
 68. [Train, score, and predict](68-machine-learning.md)
 69. [CPU deep learning and Python interoperability](69-cpu-deep-learning.md)
+
+## Optional typing in NexPro 8.7
+
+70. [Typed bindings and static checking](70-typed-bindings.md)
+71. [Null and pattern narrowing](71-type-narrowing.md)
+72. [Typed interfaces and generic functions](72-interfaces-and-generics.md)
+73. [Exhaustive enums and imported types](73-enums-and-imports.md)
 
 ## References
 

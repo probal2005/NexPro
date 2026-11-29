@@ -18,10 +18,17 @@ record CreditNote(line: Line)
 function signed_amount(document: Invoice | CreditNote) -> decimal
     match document
         case is Invoice as invoice
-            return invoice.line.units * invoice.line.quantity
+            return invoice.line.units * row_quantity(invoice.line)
         case is CreditNote as credit
-            return -(credit.line.units * credit.line.quantity)
+            return -(credit.line.units * row_quantity(credit.line))
     end
+end
+
+function row_quantity(line: Line?) -> integer
+    if line == null
+        return 0
+    end
+    return line.quantity
 end
 
 function catalog_index(rows) -> StockIndex
@@ -86,12 +93,13 @@ function reconcile(input_data)
         end
     end
     joined = table.join(candidates, catalog["rows"], "sku")
-    total = money.parse("0.00")
+    let total: decimal = money.parse("0.00")
     overdue = []
     as_of = dates.parse(input_data["as_of"])
     for [row, item] in joined["matches"]
         id = row["id"]
-        total = total + signed_amount(documents[id])
+        let contribution: decimal = signed_amount(documents[id])
+        total = total + contribution
         due = dates.parse(row["due"])
         days = dates.days_between(due, as_of)
         if days > 0
