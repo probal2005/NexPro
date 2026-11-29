@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Purchase Price Audit
 
 Compare ordered prices against billed prices and flag unmatched or duplicate SKUs. [Read the NexPro code](main.pa).

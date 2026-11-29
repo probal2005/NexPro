@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Tournament Standings
 
 Builds a league table from teams and recorded scores. [Read the NexPro code](main.pa)

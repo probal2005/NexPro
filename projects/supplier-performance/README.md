@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Supplier Delivery Performance
 
 Summarizes deliveries, on-time counts, and median delay by supplier. [Read the NexPro code](main.pa)

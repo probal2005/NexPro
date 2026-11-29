@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # NexPro CSS course projects
 
 Generate fourteen linked pages from [site.pa](site.pa).

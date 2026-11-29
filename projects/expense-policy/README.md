@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Expense Policy Review
 
 Applies spending limits to expenses and reports approved totals and flagged entries. [Read the NexPro code](main.pa)

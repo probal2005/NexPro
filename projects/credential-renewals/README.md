@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Credential Renewals
 
 Sort expired and upcoming credentials and flag duplicate IDs. [Read the NexPro code](main.pa).

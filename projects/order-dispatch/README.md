@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Order Dispatch Checker
 
 Separates ready orders from orders that need attention. [Read the NexPro code](main.pa)

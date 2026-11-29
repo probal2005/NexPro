@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Warranty Claim Triage
 
 Processes warranty claims in arrival order and separates covered, expired, and invalid requests. [Read the NexPro code](main.pa)

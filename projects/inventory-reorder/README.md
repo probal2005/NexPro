@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Inventory Reorder Report
 
 Flags items at or below minimum stock and calculates reorder quantities. [Read the NexPro code](main.pa)

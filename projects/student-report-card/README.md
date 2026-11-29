@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Student Report Card
 
 Ranks valid students and reports empty or out-of-range score lists. [Read the NexPro code](main.pa)

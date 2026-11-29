@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Learn NexPro
 
 Learn NexPro 13.0 in 107 numbered lessons, from your first program to a

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Multi-Warehouse Fulfillment Planner
 
 Splits orders across warehouses, prioritizes rush orders, and commits stock deductions only after an entire order can be filled. [Read the NexPro code](main.pa)

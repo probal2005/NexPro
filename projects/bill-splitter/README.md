@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Bill Splitter
 
 Split a bill between up to 1,000 people. When the bill does not divide

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Shipment Rate Shopping
 
 Compare eligible parcel quotes and rank carriers by rounded cost. [Read the NexPro code](main.pa).

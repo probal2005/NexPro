@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Subscription Change Simulator
 
 Applies changes to seats, price, and credit as a single validated update. [Read the NexPro code](main.pa)

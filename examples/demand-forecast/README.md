@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Demand Forecast
 
 This NexPro example builds a pandas dataframe, converts its training features

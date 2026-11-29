@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Event Seat Booking
 
 Accepts seat requests in order while enforcing the event capacity. [Read the NexPro code](main.pa)

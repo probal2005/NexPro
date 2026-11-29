@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/probal2005/NexPro/v13.0.0/web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # NexPro for VS Code
 
 NexPro syntax highlighting for `.pa` files, plus a command to check the active

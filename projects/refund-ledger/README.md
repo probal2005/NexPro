@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Refund Ledger
 
 Apply charges and refunds in order while rejecting excessive refunds and duplicate events. [Read the NexPro code](main.pa).

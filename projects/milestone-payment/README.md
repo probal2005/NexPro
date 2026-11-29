@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Milestone Payment Review
 
 Match contract milestones with approvals and total the amounts ready to pay. [Read the NexPro code](main.pa).

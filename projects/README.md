@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Projects built with NexPro
 
 The program source is in `.pa` files. Most examples read one line of JSON and print one JSON result. The inventory reconciliation example also accepts two CSV uploads and requires NexPro 6.0 or later. In the [live playground](https://nexpro-playground.vercel.app/), open **Examples → NexPro projects** to load a program, its sample input, and any modules automatically.

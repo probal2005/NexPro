@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Web-platform examples
 
 These examples use NexPro 11.0. Run the commands from the repository root.

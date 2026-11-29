@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Subscription Proration
 
 Calculate daily seat charges across mid-cycle seat changes. [Read the NexPro code](main.pa).

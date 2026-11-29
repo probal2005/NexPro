@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Quiz & Score Tracker
 
 Scores answers and reports mistakes and unanswered questions. [Read the NexPro code](main.pa)

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Inventory Reconciliation
 
 Compare expected stock with a physical count and see matching, changed, missing, and unexpected SKUs. [Read the NexPro code](main.pa).

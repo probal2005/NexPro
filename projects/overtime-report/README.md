@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Work Hours & Overtime Report
 
 Totals weekly hours and estimates base and overtime pay. [Read the NexPro code](main.pa)

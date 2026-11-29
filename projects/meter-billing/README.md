@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Meter Billing
 
 Join consecutive meter readings, compute exact charges, and flag gaps or resets. [Read the NexPro code](main.pa).

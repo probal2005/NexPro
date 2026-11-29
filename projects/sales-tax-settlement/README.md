@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Sales Tax Settlement
 
 Calculate per-region tax for sales and credits with explicit rounding. [Read the NexPro code](main.pa).

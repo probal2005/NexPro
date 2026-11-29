@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Ledger Reconciliation
 
 Compares a ledger and bank statement by reference, then reports unmatched entries and balance differences. [Read the NexPro code](main.pa)

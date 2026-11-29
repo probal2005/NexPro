@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Stock API
 
 A NexPro form and JSON API backed by a SQLite file. The program validates stock

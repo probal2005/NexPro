@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Warehouse Transfer Simulator
 
 Moves stock between locations while protecting source balance and destination capacity. [Read the NexPro code](main.pa)

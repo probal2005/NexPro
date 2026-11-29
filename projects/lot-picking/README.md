@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Expiry-First Lot Picking
 
 Allocate orders from the earliest valid lot and report shortages and expired stock. [Read the NexPro code](main.pa).

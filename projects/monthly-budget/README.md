@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Monthly Budget Checker
 
 Shows remaining or overspent amounts by category and overall. [Read the NexPro code](main.pa)

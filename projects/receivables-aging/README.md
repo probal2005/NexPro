@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Receivables Aging
 
 Bucket unpaid invoice balances by days past due and flag unreadable amounts or dates. [Read the NexPro code](main.pa).

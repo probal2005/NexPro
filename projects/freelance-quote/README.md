@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Freelance Quote Generator
 
 Converts hours, rates, and a discount into an itemized quote. [Read the NexPro code](main.pa)

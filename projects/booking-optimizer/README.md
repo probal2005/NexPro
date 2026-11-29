@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Booking Revenue Optimizer
 
 Finds the highest-value set of non-overlapping bookings for one resource. [Read the NexPro code](main.pa)

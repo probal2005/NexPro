@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Principal Repayment Ledger
 
 Applies principal payments in order and keeps the balance consistent when a payment fails. [Read the NexPro code](main.pa)

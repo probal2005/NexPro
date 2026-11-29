@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Advanced runtime capstones
 
 Use NexPro 13.0 or later. Run the following commands from the repository root.

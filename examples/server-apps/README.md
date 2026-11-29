@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # NexPro server application examples
 
 Use NexPro 12.3 or later. Run from the repository root unless stated otherwise.

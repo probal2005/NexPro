@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Supplier reconciliation
 
 This NexPro 8.7 example validates supplier and stock catalog CSVs, joins

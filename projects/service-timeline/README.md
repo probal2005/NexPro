@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Service Ticket Timeline
 
 Applies insert and remove operations to a service ticket's note history. [Read the NexPro code](main.pa)

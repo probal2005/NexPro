@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Critical Path Scheduler
 
 Calculates earliest task starts, total duration, and a critical path from task dependencies. [Read the NexPro code](main.pa)

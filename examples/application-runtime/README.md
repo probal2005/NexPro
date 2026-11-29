@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../web/nexpro-icon.png" alt="NexPro language logo" width="72" height="72">
+</p>
+
 # Local application runtime examples
 
 These projects use NexPro 10.2.0 or later. Run the commands from the
