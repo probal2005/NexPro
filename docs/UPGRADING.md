@@ -1,5 +1,12 @@
 # Upgrade NexPro
 
+## Upgrade to NexPro 13.0
+
+Recompile programs that use the new [runtime APIs](advanced-runtime.md).
+The local task module still uses bounded workers and the existing network
+grants. Binary views use fixed-width integers and share their buffer.
+Regional formatting accepts exact integer and decimal values.
+
 ## Upgrade to NexPro 12.3
 
 See the [server API](server-apps.md) for request context, cookies, sessions,

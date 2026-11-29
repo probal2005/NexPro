@@ -6,6 +6,8 @@ for outbound networking, TCP listeners, and MySQL. The public Playground
 can parse and encode URLs. Its browser runtime does not grant host files,
 background workers, network access or optional Python adapters.
 
+See the [advanced runtime reference](advanced-runtime.md) for task composition, binary data and plugin examples.
+
 ## 9.7. Buffered files
 
 `std/stream_file.open(path, mode, encoding, buffer_size)` opens a managed

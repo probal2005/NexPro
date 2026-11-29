@@ -1,0 +1,25 @@
+import "std/csv" as csv
+import "std/file" as files
+import "std/html" as html
+import "std/locale" as locale
+
+file = files.open("covid-snapshot.csv")
+try
+    source = files.read(file)
+finally
+    files.close(file)
+end
+
+rows = csv.parse(source, ["country", "date", "confirmed"])
+table = html.table("Archived cumulative confirmed reports", ["Country", "Snapshot date", "Confirmed"],
+    [[row["country"], row["date"], locale.number(int(row["confirmed"]), "en-US")] for row in rows])
+article = html.element("main", null, [
+    html.element("h1", null, "COVID-19 Historical Tracker"),
+    html.element("p", null, "Selected archived snapshots, 2020–2023."),
+    table,
+    html.element("p", null, [
+        "Source: ", html.element("a", {"href": "https://github.com/CSSEGISandData/COVID-19/tree/4360e50239b4eb6b22f3a1759323748f36752177"}, "Johns Hopkins University CSSE"), ". ",
+        html.element("a", {"href": "https://creativecommons.org/licenses/by/4.0/"}, "CC BY 4.0"), ". Selected dates and country totals."
+    ])
+])
+say html.document("COVID-19 Historical Tracker", article, {"styles": ["reports.css"]})

@@ -1,4 +1,4 @@
-# NexPro 12.3 language inventory
+# NexPro 13.0 language inventory
 
 Use this alongside the [formal grammar](../docs/grammar.md) and the [language reference](../docs/language.md).
 
@@ -36,6 +36,8 @@ NexPro 11.0 adds structured HTML, forms, DOM actions, media and same-origin brow
 NexPro 11.6 adds [stylesheet generation through std/css](../docs/css.md), including nested rules, media queries, conditional rules, and animation keyframes.
 
 NexPro 12.3 adds [file transfers, sessions, multipart requests, image resizing, and test doubles](../docs/server-apps.md).
+
+NexPro 13.0 adds [task composition, event emitters, byte views, regional formatting, and public plugin introspection](../docs/advanced-runtime.md).
 
 ## Standard modules
 

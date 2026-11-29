@@ -3,6 +3,7 @@
 from contextvars import ContextVar
 from functools import wraps
 from pathlib import Path, PureWindowsPath
+from threading import Condition
 from urllib.parse import urlsplit
 
 from nexpro.standard import _CodedError, _FunctionValue
@@ -693,6 +694,7 @@ def _stream_flush(handle):
 # Local tasks and synchronization
 
 _TASK_CANCEL = ContextVar("nexpro_task_cancel", default=None)
+_TASK_SIGNAL = Condition()
 
 
 def _require_local_tasks():
@@ -773,6 +775,8 @@ def _task_start(pool, function, arguments=None):
         with pool.guard:
             pool.pending.discard(cancelled)
             pool.slots.release()
+        with _TASK_SIGNAL:
+            _TASK_SIGNAL.notify_all()
 
     with pool.guard:
         if pool.closed:
@@ -1565,3 +1569,72 @@ HOST_MODULES["std/session"] = {
     "hash_password": _password_hash, "verify_password": _password_verify,
 }
 HOST_MODULES["std/upload"] = {"info": _upload_info, "save": _upload_save}
+
+
+# Task composition
+
+def _task_group(tasks):
+    if not isinstance(tasks, list) or not tasks or len(tasks) > 256:
+        raise ValueError("Expected between one and 256 tasks.")
+    if any(not isinstance(task, _Task) for task in tasks):
+        raise TypeError("Expected task handles.")
+    return [task.future for task in tasks]
+
+
+def _task_wait(futures, finished, timeout):
+    timeout = _wait_seconds(timeout)
+    with _TASK_SIGNAL:
+        return _TASK_SIGNAL.wait_for(lambda: finished(future.done() for future in futures), timeout)
+
+
+def _task_all(tasks, timeout=10):
+    futures = _task_group(tasks)
+    if not _task_wait(futures, all, timeout):
+        raise _CodedError("task_timeout", "The task group did not finish before the deadline.")
+    return [_task_result(task, 0) for task in tasks]
+
+
+def _task_race(tasks, timeout=10):
+    futures = _task_group(tasks)
+    _task_wait(futures, any, timeout)
+    for index, (task, future) in enumerate(zip(tasks, futures)):
+        if future.done():
+            return {"index": index, "value": _task_result(task, 0)}
+    raise _CodedError("task_timeout", "No task finished before the deadline.")
+
+
+def _task_after(pool, seconds, function, arguments=None):
+    function = _callback(function)
+    seconds = _wait_seconds(seconds)
+    arguments = _task_arguments(arguments)
+
+    def delayed(args, named):
+        if _TASK_CANCEL.get().wait(seconds):
+            raise _CodedError("task_cancelled", "The timer was cancelled.")
+        return function(*args)
+
+    return _task_start(pool, _FunctionValue("timer", delayed), arguments)
+
+
+def _task_io(pool, function, arguments):
+    def invoke(args, named):
+        return function(*args)
+
+    return _task_start(pool, _FunctionValue("task_io", invoke), arguments)
+
+
+def _task_receive_socket(pool, socket):
+    _require_network()
+    _network_socket(socket)
+    return _task_io(pool, _tcp_receive, [socket])
+
+
+def _task_http(pool, method, url, body=None, headers=None, timeout=5):
+    _require_network()
+    return _task_io(pool, _http_request, [method, url, body, headers, timeout])
+
+
+HOST_MODULES["std/task"].update({
+    "after": _task_after, "all": _task_all, "race": _task_race,
+    "receive_socket": _task_receive_socket, "http": _task_http,
+})

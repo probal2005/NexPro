@@ -160,6 +160,14 @@ try {
   }
   await page.getByText('quantity: Expected a nonnegative integer.', { exact: true }).waitFor();
   await page.getByText('Wrong number of columns.', { exact: true }).waitFor();
+  await page.goto(new URL('examples/advanced-runtime/dashboard.html', base).href);
+  await page.getByText('9,007,199,254,740,993', { exact: true }).waitFor();
+  await page.locator('[lang="bn-BD"]').getByText('৯,০০,৭১,৯৯,২৫,৪৭,৪০,৯৯৩', { exact: true }).waitFor();
+  await page.goto(new URL('examples/advanced-runtime/doc-generator.html', base).href);
+  await page.getByRole('heading', { name: 'Execution modes' }).waitFor();
+  await page.goto(new URL('examples/advanced-runtime/tracker.html', base).href);
+  assert.equal(await page.locator('tbody tr').count(), 8);
+  await page.getByText('103,802,702', { exact: true }).waitFor();
   assert.deepEqual(external, []);
   console.log('Browser smoke passed: imported form, exact integers, mobile report, CSV download, project diagnostics, test failures, sharing, and two-file CSV validation.');
 } finally {

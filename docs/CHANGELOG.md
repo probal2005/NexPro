@@ -4,6 +4,14 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v13.0.0
+
+- Added worker task groups, timers, concurrent HTTP and socket operations, and event emitters.
+- Added shared byte views and exact regional formatting for en-US and bn-BD.
+- Added public metadata and interface-constrained plugin dispatch.
+- Added Group Chat, Regional Reports Dashboard, Plugin Documentation, and an archived COVID-19 Tracker.
+- Added four English lessons and verified interpreter, compiled Python, and browser output.
+
 ## v12.3.0
 
 - Added math and bit operations, text and JSON utilities, and an HTML image-link extractor.

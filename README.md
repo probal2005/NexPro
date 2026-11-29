@@ -14,7 +14,7 @@ declarations, or use the same program from a terminal or as standalone Python.
 
 ## Learn NexPro
 
-Follow the [103-lesson Learn NexPro 12.3 course](learn%20nexpro/README.md) from
+Follow the [107-lesson Learn NexPro 13.0 course](learn%20nexpro/README.md) from
 your first `.pa` program to a local API and demand forecast. Use the
 [language inventory](learn%20nexpro/language-inventory.md) as a reference
 and the [advanced project lab](learn%20nexpro/advanced-project-lab.md) for practice.
@@ -73,6 +73,12 @@ Generate semantic HTML, accessible tables and interactive forms from NexPro.
 Use the local server for typed form submission and media, or publish static
 documents. [Web API reference](docs/web-platform.md) · [Web examples](examples/web-platform/README.md)
 
+## Advanced runtime capstones
+
+Compose concurrent I/O tasks, work with binary views, format exact values
+in two locales, and generate pages through interface-based plugins.
+[Advanced runtime API](docs/advanced-runtime.md) · [Capstones](examples/advanced-runtime/README.md)
+
 ## Server application projects
 
 Build typed forms, download and upload files, resize images, and implement
@@ -101,11 +107,11 @@ or attach imported sibling `.pa` files. Select **Stop** to interrupt a running p
 ### Install the CLI
 
 Use Python 3.11 or later. Download the wheel from the
-[12.3.0 release](https://github.com/probal2005/NexPro/releases/tag/v12.3.0),
+[13.0.0 release](https://github.com/probal2005/NexPro/releases/tag/v13.0.0),
 then run these commands from your download directory.
 
 ```sh
-python -m pip install ./nexpro-12.3.0-py3-none-any.whl
+python -m pip install ./nexpro-13.0.0-py3-none-any.whl
 nexpro version
 ```
 

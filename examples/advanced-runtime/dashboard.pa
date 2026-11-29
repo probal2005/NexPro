@@ -1,0 +1,19 @@
+import "std/date" as dates
+import "std/decimal" as decimal
+import "std/html" as html
+import "std/locale" as locale
+
+function report(language: string, title: string, labels: list[string]) -> html_node
+    return html.element("section", {"lang": language}, [
+        html.element("h2", null, title),
+        html.table(title, labels, [[locale.date(dates.parse("2024-02-29"), language),
+            locale.number(9007199254740993, language), locale.number(decimal.parse("125490.25"), language)]]),
+        html.element("p", null, locale.list(["CSV", "JSON", "HTML"], language))
+    ])
+end
+
+say html.document("Regional Reports Dashboard", html.element("main", null, [
+    html.element("h1", null, "Regional Reports Dashboard"),
+    report("en-US", "Regional report in English", ["Date", "Exact count", "Total"]),
+    report("bn-BD", "বাংলায় আঞ্চলিক প্রতিবেদন", ["তারিখ", "মোট সংখ্যা", "পরিমাণ"])
+]), {"styles": ["reports.css"]})

@@ -1,0 +1,10 @@
+import "std/binary" as binary
+import "std/locale" as locale
+
+buffer = binary.buffer(8)
+count = binary.view(buffer, "u64")
+count[0] = 9007199254740993
+little = binary.view(buffer, "u16", 0, 4, "little")
+say locale.number(count[0], "en-US")
+say locale.number(count[0], "bn-BD")
+say little[3]

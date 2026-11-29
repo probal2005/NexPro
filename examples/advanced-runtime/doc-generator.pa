@@ -1,0 +1,17 @@
+import "contract.pa" as contract
+import "sections.pa" as sections
+import "std/reflect" as reflect
+import "std/html" as html
+
+function section(plugin: contract.PageSection) -> html_node
+    info = reflect.describe(plugin)
+    return html.element("section", null, [
+        html.element("h2", null, reflect.invoke(plugin, contract.PageSection, "title")),
+        reflect.invoke(plugin, contract.PageSection, "content"),
+        html.element("p", null, ["Plugin: ", html.element("code", null, info["name"])])
+    ])
+end
+
+say html.document("Plugin Documentation", html.element("main", null, [
+    html.element("h1", null, "Plugin Documentation"), section(sections.RuntimeSection()), section(sections.DataSection())
+]), {"styles": ["reports.css"]})

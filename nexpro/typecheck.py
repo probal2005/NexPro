@@ -170,6 +170,10 @@ def bind(actual, expected, bindings):
 
 
 _STANDARD_RETURNS = {
+    "std/events": {"new": "event_emitter", "on": "integer", "off": "boolean", "emit": "list"},
+    "std/binary": {"buffer": "byte_buffer", "view": "byte_view", "bytes": ("list", ("integer",))},
+    "std/locale": {"number": "string", "date": "string", "list": "string"},
+    "std/reflect": {"describe": "dictionary"},
     "std/session": {"store": "session_store", "create": "dictionary",
                     "verify_csrf": "boolean", "hash_password": "string", "verify_password": "boolean"},
     "std/upload": {"info": "dictionary", "save": "integer"},
@@ -185,7 +189,8 @@ _STANDARD_RETURNS = {
     "std/net": {"parse_url": "dictionary", "encode_url": "string", "request": "dictionary",
                 "connect": "socket", "listen": "socket", "accept": "socket", "port": "integer"},
     "std/task": {"pool": "worker_pool", "start": "task", "cancel": "boolean",
-                 "cancelled": "boolean", "channel": "channel"},
+                 "cancelled": "boolean", "channel": "channel", "after": "task", "all": "list",
+                 "race": "dictionary", "receive_socket": "task", "http": "task"},
     "std/sync": {"lock": "lock"},
     "std/ndbc": {"connect": "database", "pool": "database_pool", "acquire": "database_lease",
                  "query": "database_cursor", "columns": ("list", ("string",))},

@@ -1,0 +1,24 @@
+import "contract.pa" as contract
+import "std/html" as html
+
+export RuntimeSection, DataSection
+
+class RuntimeSection implements contract.PageSection
+    function title(self) -> string
+        return "Execution modes"
+    end
+
+    function content(self) -> html_node
+        return html.element("p", null, "Run the program directly or compile it to standalone Python.")
+    end
+end
+
+class DataSection implements contract.PageSection
+    function title(self) -> string
+        return "Data tools"
+    end
+
+    function content(self) -> html_node
+        return html.element("p", null, "Use binary views for bytes, and locale helpers when presenting values.")
+    end
+end

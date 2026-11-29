@@ -1,0 +1,25 @@
+import "std/net" as net
+import "std/system" as system
+
+args = system.args()
+if len(args) != 4
+    throw "usage", "Pass room port, participant count, name, and message."
+end
+
+client = net.connect("127.0.0.1", int(args[0]), 25)
+try
+    net.send(client, args[2] + ": " + args[3])
+    received = 0
+    while received < int(args[1])
+        line = net.receive(client)
+        if line == null
+            break
+        end
+        say line
+        if line != "A participant left."
+            received = received + 1
+        end
+    end
+finally
+    net.close(client)
+end

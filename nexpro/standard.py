@@ -72,7 +72,7 @@ _TYPE_NAMES = {
 }
 RECORD_FIELD_TYPES = frozenset((*_TYPE_NAMES.values(), "queue", "linked_list", "record", "iterator", "heap", "deque", "exception", "object", "class", "interface", "numeric_array", "dataframe", "model", "array", "text_builder",
                                "file", "binary_file", "worker_pool", "task", "channel", "lock", "socket",
-                               "database", "database_pool", "database_lease", "database_cursor", "html_node", "css_rule", "session_store", "upload"))
+                               "database", "database_pool", "database_lease", "database_cursor", "html_node", "css_rule", "session_store", "upload", "event_emitter", "byte_buffer", "byte_view"))
 
 
 def _type_of(value):
@@ -1890,3 +1890,196 @@ STANDARD_MODULES["std/text"]["count"] = _text_count
 STANDARD_MODULES["std/json"]["pretty"] = _json_pretty
 STANDARD_MODULES["std/test"] = {"stub": _TestDouble, "calls": _test_calls, "fixture": _test_fixture}
 STANDARD_MODULES["std/log"] = {"write": _log}
+
+
+class _EventEmitter:
+    _nexpro_type = "event_emitter"
+
+    def __init__(self):
+        self.listeners = {}
+        self.lock = RLock()
+        self.next_id = 1
+
+
+def _event_on(emitter, name, callback):
+    if not isinstance(emitter, _EventEmitter) or not isinstance(name, str) or not 1 <= len(name) <= 80:
+        raise TypeError("Expected an emitter and a nonempty event name.")
+    if not isinstance(callback, _FunctionValue):
+        raise TypeError("Expected a callable event listener.")
+    with emitter.lock:
+        if len(emitter.listeners) >= 256:
+            raise _CodedError("event_capacity", "An emitter supports at most 256 listeners.")
+        token = emitter.next_id
+        emitter.next_id += 1
+        emitter.listeners[token] = (name, callback)
+    return token
+
+
+def _event_off(emitter, token):
+    if not isinstance(emitter, _EventEmitter) or type(token) is not int:
+        raise TypeError("Expected an emitter and subscription token.")
+    with emitter.lock:
+        return emitter.listeners.pop(token, None) is not None
+
+
+def _event_emit(emitter, name, value=None):
+    if not isinstance(emitter, _EventEmitter) or not isinstance(name, str):
+        raise TypeError("Expected an emitter and an event name.")
+    with emitter.lock:
+        callbacks = [callback for event, callback in emitter.listeners.values() if event == name]
+    return [callback(value) for callback in callbacks]
+
+
+class _ByteBuffer:
+    _nexpro_type = "byte_buffer"
+
+    def __init__(self, data):
+        if type(data) is int and 0 <= data <= 1_048_576:
+            self.data = bytearray(data)
+        elif isinstance(data, list) and len(data) <= 1_048_576 and all(type(x) is int and 0 <= x <= 255 for x in data):
+            self.data = bytearray(data)
+        else:
+            raise ValueError("Use a length or byte list of up to one MiB.")
+
+
+_BINARY_KINDS = {"u8": (1, False), "i8": (1, True), "u16": (2, False), "i16": (2, True),
+                 "u32": (4, False), "i32": (4, True), "u64": (8, False), "i64": (8, True)}
+
+
+class _ByteView:
+    _nexpro_type = "byte_view"
+
+    def __init__(self, buffer, kind, offset=0, length=None, endian="big"):
+        if not isinstance(buffer, _ByteBuffer) or not isinstance(kind, str) or kind not in _BINARY_KINDS:
+            raise TypeError("Expected a byte buffer and integer view kind.")
+        if endian not in ("big", "little"):
+            raise ValueError("Byte order must be big or little.")
+        if type(offset) is not int or not 0 <= offset <= len(buffer.data):
+            raise ValueError("Offset is outside the buffer.")
+        self.buffer = buffer
+        self.width, self.signed = _BINARY_KINDS[kind]
+        remaining = len(buffer.data) - offset
+        if length is None:
+            if remaining % self.width:
+                raise ValueError("The remaining bytes must fit whole view items.")
+            length = remaining // self.width
+        if type(length) is not int or not 0 <= length <= remaining // self.width:
+            raise ValueError("View length exceeds the buffer.")
+        self.length = length
+        self.offset = offset
+        self.endian = endian
+
+    def __len__(self):
+        return self.length
+
+    def position(self, index):
+        if type(index) is not int or not 0 <= index < self.length:
+            raise IndexError("Byte view index out of range.")
+        start = self.offset + index * self.width
+        return slice(start, start + self.width)
+
+    def __getitem__(self, index):
+        return int.from_bytes(self.buffer.data[self.position(index)], self.endian, signed=self.signed)
+
+    def __setitem__(self, index, value):
+        position = self.position(index)
+        if type(value) is not int:
+            raise TypeError("Byte views accept integer values.")
+        data = value.to_bytes(self.width, self.endian, signed=self.signed)
+        self.buffer.data[position] = data
+
+
+def _binary_bytes(buffer):
+    if not isinstance(buffer, _ByteBuffer):
+        raise TypeError("Expected a byte buffer.")
+    return list(buffer.data)
+
+
+_BANGLA_DIGITS = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
+
+
+def _locale_name(locale):
+    if locale not in ("en-US", "bn-BD"):
+        raise ValueError("Supported locales are en-US and bn-BD.")
+    return locale
+
+
+def _locale_number(value, locale):
+    _locale_name(locale)
+    if type(value) not in (int, Decimal) or isinstance(value, Decimal) and not value.is_finite():
+        raise TypeError("Use an integer or finite decimal.")
+    if isinstance(value, Decimal) and (abs(value.adjusted()) > 4096 or value.as_tuple().exponent < -4096):
+        raise ValueError("The decimal is too large to format.")
+    raw = str(value) if type(value) is int else format(value, "f")
+    if len(raw) > 4096:
+        raise ValueError("The value is too large to format.")
+    negative = raw.startswith("-")
+    digits, marker, fraction = raw.lstrip("-").partition(".")
+    groups = [digits[-3:]]
+    digits = digits[:-3]
+    size = 2 if locale == "bn-BD" else 3
+    while digits:
+        groups.append(digits[-size:])
+        digits = digits[:-size]
+    text = ("-" if negative else "") + ",".join(reversed(groups)) + marker + fraction
+    return text.translate(_BANGLA_DIGITS) if locale == "bn-BD" else text
+
+
+def _locale_date(value, locale):
+    _locale_name(locale)
+    if type(value) is not date:
+        raise TypeError("Expected a date.")
+    if locale == "bn-BD":
+        months = "জানুয়ারি ফেব্রুয়ারি মার্চ এপ্রিল মে জুন জুলাই আগস্ট সেপ্টেম্বর অক্টোবর নভেম্বর ডিসেম্বর".split()
+        return f"{value.day} {months[value.month - 1]} {value.year}".translate(_BANGLA_DIGITS)
+    months = "January February March April May June July August September October November December".split()
+    return f"{months[value.month - 1]} {value.day}, {value.year}"
+
+
+def _locale_list(values, locale):
+    _locale_name(locale)
+    if not isinstance(values, list) or any(not isinstance(value, str) for value in values):
+        raise TypeError("Expected a list of strings.")
+    if len(values) < 2:
+        return "".join(values)
+    conjunction = " and " if locale == "en-US" else " ও "
+    if len(values) > 2 and locale == "en-US":
+        conjunction = ", and "
+    return ", ".join(values[:-1]) + conjunction + values[-1]
+
+
+def _inspect_value(value):
+    summary = {"type": _type_of(value), "name": None, "fields": [], "methods": [], "static_methods": []}
+    if isinstance(value, _Record):
+        summary["name"] = value.name
+        summary["fields"] = [name for name in value if not name.startswith("_")]
+    if isinstance(value, (_Class, _Instance)):
+        kind = value.kind if isinstance(value, _Instance) else value
+        summary["name"] = kind.name
+        if isinstance(value, _Instance):
+            summary["fields"] = [name for name in value.fields if not name.startswith("_")]
+        methods, static_methods = set(), set()
+        while kind is not None:
+            methods.update(name for name in kind.methods if not name.startswith("_"))
+            static_methods.update(name for name in kind.static_methods if not name.startswith("_"))
+            kind = kind.parent
+        summary["methods"] = sorted(methods)
+        summary["static_methods"] = sorted(static_methods)
+    return summary
+
+
+def _plugin_run(plugin, interface, method, arguments=None):
+    if not isinstance(interface, _Interface) or not interface.contains(plugin):
+        raise TypeError("The plugin must implement the declared interface.")
+    if not isinstance(method, str) or method.startswith("_") or method not in interface.methods:
+        raise ValueError("The method must be public and declared by the interface.")
+    arguments = [] if arguments is None else arguments
+    if not isinstance(arguments, list):
+        raise TypeError("Plugin arguments must be a list.")
+    return _invoke_method(plugin, method, arguments, {})
+
+
+STANDARD_MODULES["std/events"] = {"new": _EventEmitter, "on": _event_on, "off": _event_off, "emit": _event_emit}
+STANDARD_MODULES["std/binary"] = {"buffer": _ByteBuffer, "view": _ByteView, "bytes": _binary_bytes}
+STANDARD_MODULES["std/locale"] = {"number": _locale_number, "date": _locale_date, "list": _locale_list}
+STANDARD_MODULES["std/reflect"] = {"describe": _inspect_value, "invoke": _plugin_run}

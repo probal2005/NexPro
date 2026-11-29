@@ -1,6 +1,6 @@
 # Learn NexPro
 
-Learn NexPro 12.3 in 103 numbered lessons, from your first program to a
+Learn NexPro 13.0 in 107 numbered lessons, from your first program to a
 SQLite-backed API and a local demand forecast. Start at lesson 01 or jump to the language, data, and API
 topics that fit your project.
 
@@ -169,6 +169,13 @@ Use the [advanced project lab](advanced-project-lab.md) to practice with ten liv
 101. [Cookies, sessions, and CSRF](101-cookies-and-sessions.md)
 102. [Uploads and image processing](102-uploads-and-image-processing.md)
 103. [Application classes, tests, and debugging](103-application-testing-and-debugging.md)
+
+## Advanced runtime in NexPro 13.0
+
+104. [Concurrent I/O, timers, and events](104-async-io-and-events.md)
+105. [Binary views and regional formatting](105-binary-and-regional-reports.md)
+106. [Public metadata and plugin interfaces](106-introspection-and-plugins.md)
+107. [Advanced runtime capstones](107-runtime-capstones.md)
 
 ## References
 

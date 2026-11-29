@@ -1,0 +1,69 @@
+import "std/net" as net
+import "std/task" as tasks
+import "std/list" as lists
+import "std/system" as system
+
+function read_peer(peer)
+    try
+        return net.receive(peer)
+    catch (error)
+        return null
+    end
+end
+
+function broadcast(peers: list, message: string)
+    for peer in peers
+        try
+            net.send(peer, message)
+        catch (error)
+            # The corresponding receive task will remove this disconnected peer.
+            pass
+        end
+    end
+end
+
+function room(server, peers: list, count: integer)
+    pool = tasks.pool(count)
+    try
+        for index in range(count)
+            append(peers, net.accept(server))
+        end
+        pending = [tasks.start(pool, read_peer, [peer]) for peer in peers]
+        sequence = 0
+        while len(pending) > 0
+            next_message = tasks.race(pending, 35)
+            index = next_message["index"]
+            message = next_message["value"]
+            if message == null
+                net.close(lists.pop(peers, index))
+                lists.pop(pending, index)
+                broadcast(peers, "A participant left.")
+            else
+                sequence = sequence + 1
+                broadcast(peers, f"{sequence}: {message}")
+                pending[index] = tasks.start(pool, read_peer, [peers[index]])
+            end
+        end
+    finally
+        for peer in peers
+            net.close(peer)
+        end
+        tasks.close(pool)
+    end
+end
+
+arguments = system.args()
+let count: integer = 3
+if len(arguments) > 0
+    count = int(arguments[0])
+end
+if count < 2 or count > 8
+    throw "usage", "A room needs 2 to 8 participants."
+end
+server = net.listen(0, 25)
+try
+    say f"Group chat listening on 127.0.0.1:{net.port(server)}"
+    room(server, [], count)
+finally
+    net.close(server)
+end

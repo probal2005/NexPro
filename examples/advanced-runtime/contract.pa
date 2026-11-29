@@ -1,0 +1,6 @@
+export PageSection
+
+interface PageSection
+    method title() -> string
+    method content() -> html_node
+end
