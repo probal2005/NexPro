@@ -1,4 +1,4 @@
-# NexPro 8.7 language inventory
+# NexPro 8.8 language inventory
 
 Use this alongside the [formal grammar](../docs/grammar.md) and the [language reference](../docs/language.md).
 
@@ -25,9 +25,13 @@ These 27 functions are available without importing a module.
 | Dictionaries | `keys`, `get` |
 | Forms and results | `number_field`, `text_field`, `select_field`, `checkbox_field`, `field_check`, `csv_field`, `result`, `download_csv` |
 
+## Language foundations
+
+NexPro 8.8 adds constants, static methods, typed fixed arrays, Unicode text builders, regular expressions, lazy streams, optional helpers, chained errors, CLI arguments, and date-time operations. See the [foundations API reference](../docs/foundations.md) for details and examples.
+
 ## Standard modules
 
-NexPro 8.0 ships 33 standard modules with 142 exported functions. Import a module with an alias.
+The table lists the modules introduced by NexPro 8.0 and earlier. The [foundations API reference](../docs/foundations.md) lists the 8.8 additions. Import a module with an alias.
 
 | Module | Exports |
 | --- | --- |

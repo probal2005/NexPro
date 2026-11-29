@@ -1,0 +1,54 @@
+import "std/object" as objects
+import "std/decimal" as money
+
+interface Account
+    method balance() -> decimal
+    method deposit(amount: decimal) -> decimal
+    method withdraw(amount: decimal) -> decimal
+end
+
+class Wallet implements Account
+    function init(self, deposit: decimal)
+        self._deposit = deposit
+    end
+
+    function balance(self) -> decimal
+        return self._deposit
+    end
+
+    function deposit(self, amount: decimal) -> decimal
+        if amount <= money.parse("0")
+            throw "invalid_amount", "Deposit must be positive"
+        end
+        self._deposit = self._deposit + amount
+        return self._deposit
+    end
+
+    function withdraw(self, amount: decimal) -> decimal
+        if amount <= money.parse("0") or amount > self._deposit
+            throw "invalid_amount", "Withdrawal must fit the available balance"
+        end
+        self._deposit = self._deposit - amount
+        return self._deposit
+    end
+
+    static function format(value: decimal) -> string
+        return money.format(value)
+    end
+end
+
+class RewardsWallet extends Wallet
+    function balance(self) -> decimal
+        base = objects.super_method(self, "balance")
+        return base() + money.parse("2.00")
+    end
+end
+
+function report(account: Account) -> string
+    return Wallet.format(account.balance())
+end
+
+wallet = RewardsWallet(money.parse("100.00"))
+assert wallet.deposit(money.parse("10.00")) == money.parse("110.00")
+assert wallet.withdraw(money.parse("10.00")) == money.parse("100.00")
+say report(wallet)

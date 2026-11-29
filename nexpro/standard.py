@@ -11,7 +11,11 @@ import sys
 from collections import deque
 from contextvars import ContextVar
 from io import StringIO
-from datetime import date, timedelta
+from calendar import monthrange
+from datetime import date, datetime, time, timedelta, timezone
+from functools import cmp_to_key
+from itertools import islice
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from decimal import Context, Decimal, Inexact, ROUND_HALF_EVEN, ROUND_HALF_UP, localcontext
 
 
@@ -62,8 +66,9 @@ def _error_record(code, message, location, details=None):
 _TYPE_NAMES = {
     type(None): "null", bool: "boolean", int: "integer", float: "float",
     str: "string", list: "list", dict: "dictionary", tuple: "tuple", set: "set", Decimal: "decimal", date: "date",
+    datetime: "datetime", time: "time", timedelta: "duration",
 }
-RECORD_FIELD_TYPES = frozenset((*_TYPE_NAMES.values(), "queue", "linked_list", "record", "iterator", "heap", "deque", "exception", "object", "class", "interface", "numeric_array", "dataframe", "model"))
+RECORD_FIELD_TYPES = frozenset((*_TYPE_NAMES.values(), "queue", "linked_list", "record", "iterator", "heap", "deque", "exception", "object", "class", "interface", "numeric_array", "dataframe", "model", "array", "text_builder"))
 
 
 def _type_of(value):
@@ -219,15 +224,23 @@ class _TypedScope(dict):
     def __init__(self, values=()):
         super().__init__(values)
         self.annotations = {}
+        self.constants = set()
         self.type_arguments = {}
 
-    def declare(self, name, annotation, value, resolve):
+    def check_writable(self, name):
+        if name in self.constants:
+            raise _CodedError("constant_assignment", f"Constant '{name}' cannot be reassigned.")
+
+    def declare(self, name, annotation, value, resolve, constant=False):
+        self.check_writable(name)
         if name in self.annotations:
             previous, _ = self.annotations[name]
             if previous != annotation:
                 raise _CodedError("variable_type", f"Variable '{name}' already has an annotation.")
         self.validate(name, value, annotation, resolve)
         self.annotations[name] = annotation, resolve
+        if constant:
+            self.constants.add(name)
         super().__setitem__(name, value)
 
     def validate(self, name, value, annotation, resolve):
@@ -240,11 +253,14 @@ class _TypedScope(dict):
         self.type_arguments.update(trial)
 
     def __setitem__(self, name, value):
+        self.check_writable(name)
         if name in self.annotations:
             self.validate(name, value, *self.annotations[name])
         super().__setitem__(name, value)
 
     def update(self, values):
+        for name in values:
+            self.check_writable(name)
         for name, value in values.items():
             if name in self.annotations:
                 self.validate(name, value, *self.annotations[name])
@@ -253,6 +269,7 @@ class _TypedScope(dict):
     def clear(self):
         super().clear()
         self.annotations.clear()
+        self.constants.clear()
         self.type_arguments.clear()
 
 
@@ -277,14 +294,15 @@ class _Class(_FunctionValue):
             raise TypeError("A base type must be a class.")
         super().__init__(name, self.construct)
         self.parent = parent
-        self.methods = methods
+        self.static_methods = {key: value for key, value in methods.items() if getattr(value, "static", False)}
+        self.methods = {key: value for key, value in methods.items() if key not in self.static_methods}
         inherited = set() if parent is None else parent.abstract
         if any(not isinstance(interface, _Interface) for interface in interfaces):
             raise TypeError("Implemented types must be interfaces.")
         inherited_interfaces = () if parent is None else parent.interfaces
         self.interfaces = set(interfaces).union(inherited_interfaces)
         missing = {name for interface in self.interfaces for name in interface.methods if self.method(name) is None}
-        self.abstract = (inherited - methods.keys()) | set(abstract) | missing
+        self.abstract = (inherited - self.methods.keys()) | set(abstract) | missing
         for interface in self.interfaces:
             for name, expected in interface.signatures.items():
                 method = self.method(name)
@@ -301,6 +319,15 @@ class _Class(_FunctionValue):
         if self.parent is not None:
             return self.parent.method(name)
         return None
+
+    def read(self, name):
+        if name.startswith("_"):
+            raise _CodedError("private_member", f"Member '{name}' is private.")
+        if name in self.static_methods:
+            return self.static_methods[name]
+        if self.parent is not None:
+            return self.parent.read(name)
+        raise KeyError(f"Class '{self.name}' has no static method '{name}'.")
 
     def construct(self, arguments, named):
         if self.abstract:
@@ -375,8 +402,8 @@ class _Instance:
 
 
 def _invoke_method(owner, name, arguments, named):
-    if not isinstance(owner, _Instance):
-        raise TypeError("Method calls require an object.")
+    if not isinstance(owner, (_Instance, _Class)):
+        raise TypeError("Method calls require an object or class.")
     method = owner.read(name)
     if not isinstance(method, _FunctionValue):
         raise TypeError(f"'{name}' is not a method.")
@@ -754,7 +781,7 @@ def _check_record_rule(name, rule, condition, message):
 
 
 def _record_field(record, name):
-    if isinstance(record, _Enum):
+    if isinstance(record, (_Enum, _Class)):
         return record.read(name)
     if isinstance(record, _Instance):
         return record.read(name)
@@ -1416,4 +1443,292 @@ STANDARD_MODULES = {
     "std/math": {"abs": abs, "round": round, "sqrt": math.sqrt},
     "std/csv": {"parse": _csv_parse, "stringify": _csv_stringify, "validate": _csv_validate},
     "std/json": {"parse": _json_parse, "stringify": _json_stringify},
+}
+
+
+# Shared by the interpreter, standalone compiler, and Playground.
+_PROGRAM_ARGUMENTS = ContextVar("nexpro_program_arguments", default=())
+
+
+def _program_arguments():
+    return list(_PROGRAM_ARGUMENTS.get())
+
+
+def _set_compiled_arguments():
+    arguments = sys.argv[1:]
+    if "--" in arguments:
+        _PROGRAM_ARGUMENTS.set(tuple(arguments[arguments.index("--") + 1:]))
+
+
+class _FixedArray:
+    _nexpro_type = "array"
+
+    def __init__(self, values, item_type=None, read_only=False):
+        if not isinstance(values, (list, tuple, _FixedArray)):
+            raise TypeError("Expected a list, tuple, or array.")
+        if item_type is not None and (not isinstance(item_type, str) or item_type not in RECORD_FIELD_TYPES):
+            raise TypeError("Expected a built-in element type.")
+        self._values = list(values)
+        self._item_type = item_type
+        self._read_only = read_only
+        for value in self._values:
+            self._validate(value)
+
+    def _validate(self, value):
+        if self._item_type is not None and _type_of(value) != self._item_type:
+            raise _CodedError("array_element_type", f"Array expects {self._item_type}, got {_type_of(value)}.")
+
+    def __len__(self):
+        return len(self._values)
+
+    def __iter__(self):
+        return iter(self._values)
+
+    def __getitem__(self, index):
+        if isinstance(index, slice):
+            return _FixedArray(self._values[index], self._item_type, self._read_only)
+        if type(index) is not int:
+            raise TypeError("An array index must be an integer.")
+        return self._values[index]
+
+    def __setitem__(self, index, value):
+        if self._read_only:
+            raise _CodedError("read_only_array", "A read-only array cannot be changed.")
+        if type(index) is not int:
+            raise TypeError("An array index must be an integer.")
+        self._validate(value)
+        self._values[index] = value
+
+
+def _array_matrix(rows, columns, fill=None, item_type=None):
+    if type(rows) is not int or type(columns) is not int or min(rows, columns) < 0:
+        raise ValueError("Matrix dimensions must be nonnegative integers.")
+    return _FixedArray([_FixedArray([fill] * columns, item_type) for _ in range(rows)], "array")
+
+
+def _array_read_only(values):
+    if not isinstance(values, _FixedArray):
+        raise TypeError("Expected an array.")
+    return _FixedArray(values, values._item_type, read_only=True)
+
+
+def _array_list(values):
+    if not isinstance(values, _FixedArray):
+        raise TypeError("Expected an array.")
+    return list(values)
+
+
+class _TextBuilder:
+    _nexpro_type = "text_builder"
+
+    def __init__(self, initial=""):
+        self.parts = []
+        _builder_append(self, initial)
+
+
+def _builder_append(builder, text):
+    if not isinstance(builder, _TextBuilder) or not isinstance(text, str):
+        raise TypeError("Expected a text builder and text.")
+    builder.parts.append(text)
+    return builder
+
+
+def _builder_text(builder):
+    if not isinstance(builder, _TextBuilder):
+        raise TypeError("Expected a text builder.")
+    return "".join(builder.parts)
+
+
+def _regex_pattern(pattern):
+    if not isinstance(pattern, str):
+        raise TypeError("Expected a regular expression as text.")
+    try:
+        return re.compile(pattern)
+    except re.error as error:
+        raise _CodedError("invalid_regex", str(error)) from error
+
+
+def _regex_result(match):
+    return {"text": match.group(), "start": match.start(), "end": match.end(),
+            "groups": list(match.groups()), "named": match.groupdict()}
+
+
+def _regex_search(pattern, text):
+    match = _regex_pattern(pattern).search(text)
+    return None if match is None else _regex_result(match)
+
+
+def _regex_find_all(pattern, text):
+    return [_regex_result(match) for match in _regex_pattern(pattern).finditer(text)]
+
+
+def _regex_replace(pattern, replacement, text):
+    try:
+        return _regex_pattern(pattern).sub(replacement, text)
+    except (re.error, IndexError) as error:
+        raise _CodedError("invalid_regex", str(error)) from error
+
+
+def _stream_callback(function):
+    if not isinstance(function, _FunctionValue):
+        raise TypeError("Expected a NexPro function.")
+    return function
+
+
+def _stream_transform(items, function, filtering=False):
+    function = _stream_callback(function)
+
+    def generate():
+        try:
+            for value in items:
+                result = function(value)
+                if filtering:
+                    if result:
+                        yield value
+                else:
+                    yield result
+        finally:
+            if isinstance(items, _Iterator):
+                items.close()
+
+    return _Iterator(generate())
+
+
+def _stream_take(items, count):
+    if type(count) is not int or count < 0:
+        raise ValueError("Stream length must be a nonnegative integer.")
+    def generate():
+        try:
+            yield from islice(items, count)
+        finally:
+            if isinstance(items, _Iterator):
+                items.close()
+
+    return _Iterator(generate())
+
+
+def _sort_compare(items, compare):
+    return sorted(items, key=cmp_to_key(_stream_callback(compare)))
+
+
+def _super_method(instance, name):
+    context = _METHOD_CONTEXT.get()
+    if context is None or context[0] is not instance:
+        raise _CodedError("invalid_super", "A superclass method must be bound inside an instance method.")
+    parent = context[1].parent
+    method = parent.method(name) if parent is not None else None
+    if method is None:
+        raise _CodedError("invalid_super", f"No superclass method named '{name}'.")
+    return instance.bind(name, method)
+
+
+def _method_reference(instance, name):
+    if not isinstance(instance, _Instance):
+        raise TypeError("Expected an object.")
+    method = instance.read(name)
+    if not isinstance(method, _FunctionValue):
+        raise TypeError("Expected a method.")
+    return method
+
+
+def _raise_from(code, message, cause):
+    if not isinstance(cause, dict) or not isinstance(cause.get("code"), str):
+        raise TypeError("Expected a structured error from a catch block.")
+    if not isinstance(code, str) or not code.strip() or not isinstance(message, str):
+        raise TypeError("Expected a nonempty error code and a text message.")
+    raise _CodedError(code, message, {"cause": dict(cause)})
+
+
+def _local_time(text):
+    result = time.fromisoformat(text)
+    if result.tzinfo is not None:
+        raise ValueError("A local time cannot include a UTC offset.")
+    return result
+
+
+def _local_datetime(text):
+    if not isinstance(text, str) or ("T" not in text and " " not in text):
+        raise ValueError("Enter a date and time separated by T.")
+    result = datetime.fromisoformat(text)
+    if result.tzinfo is not None:
+        raise ValueError("A local datetime cannot include a UTC offset.")
+    return result
+
+
+def _zoned_datetime(local, name, fold=None):
+    if type(local) is not datetime or local.tzinfo is not None:
+        raise TypeError("Expected a local datetime.")
+    if fold is not None and (type(fold) is not int or fold not in (0, 1)):
+        raise ValueError("The time-zone fold must be 0 or 1.")
+    try:
+        zone = timezone.utc if name == "UTC" else ZoneInfo(name)
+    except ZoneInfoNotFoundError as error:
+        raise _CodedError("unknown_timezone", f"Time zone '{name}' is unavailable.") from error
+    candidates = [local.replace(tzinfo=zone, fold=index) for index in (0, 1)]
+    valid = [candidate.astimezone(timezone.utc).astimezone(zone).replace(tzinfo=None) == local
+             for candidate in candidates]
+    if not any(valid):
+        raise _CodedError("nonexistent_local_time", "The clock skipped this local time.")
+    if all(valid) and candidates[0].utcoffset() != candidates[1].utcoffset() and fold is None:
+        raise _CodedError("ambiguous_local_time", "Select fold 0 or 1 for the repeated local time.")
+    return candidates[fold or 0]
+
+
+def _duration(seconds):
+    if type(seconds) not in (int, float) or not math.isfinite(seconds):
+        raise TypeError("A duration requires finite seconds.")
+    return timedelta(seconds=seconds)
+
+
+def _add_duration(value, duration):
+    if type(value) is not datetime or type(duration) is not timedelta:
+        raise TypeError("Expected a datetime and a duration.")
+    if value.tzinfo is None:
+        return value + duration
+    return (value.astimezone(timezone.utc) + duration).astimezone(value.tzinfo)
+
+
+def _calendar_add(value, months, days=0):
+    if type(value) not in (date, datetime) or type(months) is not int or type(days) is not int:
+        raise TypeError("Expected a calendar date and integer month and day counts.")
+    if type(value) is datetime and value.tzinfo is not None:
+        local = _calendar_add(value.replace(tzinfo=None), months, days)
+        return _zoned_datetime(local, getattr(value.tzinfo, "key", "UTC"), value.fold)
+    year, month = divmod(value.year * 12 + value.month - 1 + months, 12)
+    day = min(value.day, monthrange(year, month + 1)[1])
+    return value.replace(year=year, month=month + 1, day=day) + timedelta(days=days)
+
+
+def _time_format(value, pattern=None):
+    if type(value) not in (date, datetime, time):
+        raise TypeError("Expected a date, time, or datetime.")
+    return value.isoformat() if pattern is None else value.strftime(pattern)
+
+
+STANDARD_MODULES.update({
+    "std/system": {"args": _program_arguments},
+    "std/array": {"new": _FixedArray, "matrix": _array_matrix, "read_only": _array_read_only, "to_list": _array_list},
+    "std/regex": {"search": _regex_search, "find_all": _regex_find_all, "replace": _regex_replace},
+    "std/stream": {"from": _Iterator, "map": _stream_transform,
+                   "filter": lambda items, function: _stream_transform(items, function, True),
+                   "take": _stream_take, "collect": list},
+    "std/object": {"method": _method_reference, "super_method": _super_method, "same": operator.is_},
+    "std/error": {"raise_from": _raise_from},
+    "std/time": {"local_time": _local_time, "local_datetime": _local_datetime, "zone": _zoned_datetime,
+                 "duration": _duration, "add_duration": _add_duration, "add_period": _calendar_add,
+                 "format": _time_format},
+})
+STANDARD_MODULES["std/text"].update({"builder": _TextBuilder, "append": _builder_append, "build": _builder_text})
+STANDARD_MODULES["std/collections"]["sort_with"] = _sort_compare
+
+
+def _optional_map(value, function):
+    function = _stream_callback(function)
+    return None if value is None else function(value)
+
+
+STANDARD_MODULES["std/optional"] = {
+    "present": lambda value: value is not None,
+    "map": _optional_map,
+    "or_else": lambda value, fallback: fallback if value is None else value,
 }

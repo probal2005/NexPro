@@ -855,10 +855,18 @@ class Parser:
                 member = self.expect(IDENTIFIER, "Expected an abstract method name").value
                 abstract.append(member)
             else:
+                static = self.check(IDENTIFIER) and self.current.value == "static"
+                if static:
+                    self.advance()
                 self.expect(FUNCTION, "Expected a method or abstract declaration")
                 method = self.locate(self.function(), token)
+                method.static = static
                 member = method.name
-                if not method.parameters or method.parameters[0] != "self" or len(method.defaults) == len(method.parameters):
+                if static and (member == "init" or "self" in method.parameters):
+                    raise ParserError("A static method cannot be init or declare self",
+                                      token.line, token.column, self.filename)
+                if not static and (not method.parameters or method.parameters[0] != "self"
+                                   or len(method.defaults) == len(method.parameters)):
                     raise ParserError("A method needs 'self' as its first required parameter",
                                       token.line, token.column, self.filename)
                 if method.decorators:
@@ -1007,13 +1015,13 @@ class Parser:
             if token.value == "pass" and following.type not in (ASSIGN, DOT, LBRACKET, LPAREN, QUESTION):
                 self.advance()
                 return Pass()
-            if token.value == "let" and following.type == IDENTIFIER:
+            if token.value in ("let", "const") and following.type == IDENTIFIER:
                 self.advance()
                 name = self.expect(IDENTIFIER, "Expected a local variable name")
                 self.expect(COLON, "Expected a variable type")
                 annotation = self.type_annotation()
                 self.expect(ASSIGN, "Expected '=' after the type")
-                declaration = Let(name.value, annotation, self.expression())
+                declaration = Let(name.value, annotation, self.expression(), constant=token.value == "const")
                 self.annotation_users.append(declaration)
                 return declaration
             if token.value == "global" and following.type == IDENTIFIER:

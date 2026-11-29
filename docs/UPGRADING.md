@@ -1,5 +1,12 @@
 # Upgrade NexPro
 
+## Upgrade to NexPro 8.8
+
+Regenerate standalone Python programs that use the new syntax or standard
+modules. The [foundations reference](foundations.md) covers CLI arguments,
+constant bindings, static methods, and date-time data. Install the
+`timezones` extra on systems that lack IANA time-zone data.
+
 ## Upgrade to NexPro 8.7
 
 Install the [8.7 wheel and VSIX](https://github.com/probal2005/NexPro/releases/tag/v8.7.0).

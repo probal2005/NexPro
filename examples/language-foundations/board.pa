@@ -1,0 +1,79 @@
+import "std/array" as arrays
+import "std/system" as system
+import "std/text" as text
+
+function move(board: array, row: integer, column: integer, mark: string) -> boolean
+    if row < 0 or row > 2 or column < 0 or column > 2
+        return false
+    end
+    if board[row][column] != "."
+        return false
+    end
+    board[row][column] = mark
+    return true
+end
+
+function won(board: array, mark: string) -> boolean
+    for index in range(3)
+        if board[index][0] == mark and board[index][1] == mark and board[index][2] == mark
+            return true
+        end
+        if board[0][index] == mark and board[1][index] == mark and board[2][index] == mark
+            return true
+        end
+    end
+    return board[1][1] == mark and ((board[0][0] == mark and board[2][2] == mark) or (board[0][2] == mark and board[2][0] == mark))
+end
+
+function show(board: array)
+    for index in range(3)
+        say join(arrays.to_list(board[index]), "")
+    end
+end
+
+function play(board: array)
+    let turn: integer = 0
+    let mark: string = "X"
+    while turn < 9
+        say mark + " to move. Enter row and column from 0 to 2."
+        parts = split(trim(input()), " ")
+        if len(parts) != 2
+            say "Invalid move"
+            continue
+        end
+        row = text.parse_int(parts[0])
+        column = text.parse_int(parts[1])
+        if row == null or column == null or not move(board, row, column, mark)
+            say "Invalid move"
+            continue
+        end
+        show(board)
+        if won(board, mark)
+            say mark + " wins"
+            return true
+        end
+        turn = turn + 1
+        if mark == "X"
+            mark = "O"
+        else
+            mark = "X"
+        end
+    end
+    say "Draw"
+    return false
+end
+
+const board: array = arrays.matrix(3, 3, ".", "string")
+if len(system.args()) > 0
+    play(board)
+else
+    assert move(board, 0, 0, "X")
+    assert move(board, 1, 0, "O")
+    assert move(board, 0, 1, "X")
+    assert move(board, 1, 1, "O")
+    assert move(board, 0, 2, "X")
+    assert not move(board, 0, 2, "O")
+    assert not move(board, -1, 2, "O")
+    assert won(board, "X")
+    show(board)
+end

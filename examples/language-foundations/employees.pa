@@ -1,0 +1,9 @@
+import "std/stream" as streams
+import "std/collections" as collections
+
+record Employee(name: string, department: string, active: boolean)
+employees = [Employee("Nila", "Sales", true), Employee("Ari", "Support", false), Employee("Fari", "Sales", true)]
+active = streams.filter(streams.from(employees), |item| item.active)
+names = streams.map(active, |item| item.name)
+ordered = collections.sort_with(streams.collect(names), |a, b| (a > b) - (a < b))
+say join(ordered, ", ")

@@ -178,7 +178,9 @@ class Interpreter:
             return None
 
         elif isinstance(node, Let):
-            self.runtime.variables.declare(node.name, node.annotation, self.visit(node.value), self.resolve_annotation)
+            self.runtime.variables.declare(
+                node.name, node.annotation, self.visit(node.value), self.resolve_annotation, node.constant,
+            )
             return None
 
         elif isinstance(node, Assign):
@@ -327,6 +329,7 @@ class Interpreter:
             methods = {}
             for method in node.methods:
                 value = self.function_value(method, None)
+                value.static = method.static
                 params = tuple((name, method.parameter_types.get(name)) for name in method.parameters[1:])
                 if (method.return_type is not None and all(kind is not None for _, kind in params)
                         and not (method.variadic or method.keyword_rest or method.type_parameters)):
@@ -517,8 +520,10 @@ class Interpreter:
         if node.namespace is not None:
             if node.namespace not in self.aliases:
                 owner = self.runtime.variables.get(node.namespace, self.globals.variables.get(node.namespace))
-                if isinstance(owner, _Instance):
+                if isinstance(owner, (_Instance, _Class)):
                     return _invoke_method(owner, node.name, arguments, named)
+                if isinstance(self.functions.get(node.namespace), _Class):
+                    return _invoke_method(self.functions[node.namespace], node.name, arguments, named)
             module = self.get_module(node.namespace)
             if module.functions.get(node.name) is _record_from_dict:
                 def invoke(namespace, name, values):

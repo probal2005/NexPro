@@ -1,0 +1,18 @@
+import "std/system" as system
+
+function stack_depth(remaining: integer) -> integer
+    if remaining == 0
+        return 0
+    end
+    return 1 + stack_depth(remaining - 1)
+end
+
+args = system.args()
+size = 20000
+if len(args) > 0
+    size = int(args[0])
+end
+values = [index * 2 for index in range(size)]
+assert len(values) == size
+assert stack_depth(40) == 40
+say len(values)

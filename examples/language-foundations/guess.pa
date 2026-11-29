@@ -1,0 +1,20 @@
+import "std/system" as system
+
+args = system.args()
+let target: integer = 7
+if len(args) > 0
+    target = int(args[0])
+end
+let tries: integer = 0
+while tries < 5
+    guess = int(input())
+    tries = tries + 1
+    if guess == target
+        say "Correct"
+        break
+    elif guess < target
+        say "Higher"
+    else
+        say "Lower"
+    end
+end

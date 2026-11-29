@@ -61,7 +61,8 @@ class Pass(Statement):
 
 
 class Let(Statement):
-    def __init__(self, name, annotation, value):
+    def __init__(self, name, annotation, value, constant=False):
+        self.constant = constant
         self.name = name
         self.annotation = annotation
         self.value = value
@@ -152,6 +153,7 @@ class Function(Statement):
         self.type_parameters = ()
         self.variadic = None
         self.keyword_rest = None
+        self.static = False
         self.nested = False
         self.decorators = []
         self.generator = False

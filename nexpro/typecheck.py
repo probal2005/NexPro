@@ -28,6 +28,7 @@ class ModuleTypes:
     declarations: dict = field(default_factory=dict)
     aliases: dict = field(default_factory=dict)
     globals: dict = field(default_factory=dict)
+    constants: set = field(default_factory=set)
 
     def visible(self, name):
         return self.declarations.get(name) if self.exports is None or name in self.exports else None
@@ -37,9 +38,10 @@ class ModuleTypes:
 class Flow:
     values: dict = field(default_factory=dict)
     declared: dict = field(default_factory=dict)
+    constants: set = field(default_factory=set)
 
     def fork(self):
-        return Flow(self.values.copy(), self.declared.copy())
+        return Flow(self.values.copy(), self.declared.copy(), self.constants.copy())
 
 
 @dataclass(frozen=True)
@@ -124,7 +126,7 @@ def compatible(actual, expected):
             return True
         return (isinstance(actual, tuple) and actual[0] == expected[0]
                 and all(compatible(a, b) for a, b in zip(actual[1], expected[1])))
-    if isinstance(actual, tuple) and actual[0] in ("list", "dictionary"):
+    if isinstance(actual, tuple) and actual[0] in ("list", "dictionary", "array"):
         return actual[0] == expected
     return False
 
@@ -166,9 +168,12 @@ def bind(actual, expected, bindings):
 
 
 _STANDARD_RETURNS = {
+    "std/system": {"args": ("list", ("string",))},
+    "std/time": {"local_time": "time", "local_datetime": "datetime", "zone": "datetime",
+                 "duration": "duration", "add_duration": "datetime", "format": "string"},
     "std/decimal": {"parse": "decimal", "round": "decimal", "format": "string"},
     "std/date": {"parse": "date", "add_days": "date", "days_between": "integer"},
-    "std/text": {"parse_int": ("union", ("integer", "null")), "parse_float": ("union", ("float", "null"))},
+    "std/text": {"builder": "text_builder", "append": "text_builder", "build": "string", "parse_int": ("union", ("integer", "null")), "parse_float": ("union", ("float", "null"))},
     "std/json": {"stringify": "string"}, "std/csv": {"stringify": "string"},
 }
 _BUILTIN_RETURNS = {"int": "integer", "float": "float", "len": "integer", "type_of": "string",
@@ -193,6 +198,8 @@ class Checker:
                     module.aliases[node.alias] = self.modules.get(node.path, node.path)
                 elif isinstance(node, ast.Let):
                     module.globals[node.name] = node.annotation
+                    if node.constant:
+                        module.constants.add(node.name)
                 elif isinstance(node, (ast.Function, ast.Class, ast.Interface, ast.Enum)):
                     module.declarations[node.name] = Declaration(node, module)
 
@@ -254,6 +261,7 @@ class Checker:
         self.return_type = None if node.generator else self.annotation(node.return_type)
         flow = outer.fork()
         flow.declared = {}
+        flow.constants = set()
         for name in node.parameters:
             declared = self.annotation(node.parameter_types.get(name))
             flow.values[name] = declared
@@ -286,7 +294,7 @@ class Checker:
             if not isinstance(owner.node, ast.Class):
                 return None
             for method in owner.node.methods:
-                if method.name == name:
+                if method.name == name and not method.static:
                     return self.signature(method, owner.module, method=True)
             owner = nominal_base(owner)
         return None
@@ -325,7 +333,7 @@ class Checker:
                         or not self.same_type(expected_return, actual_return)):
                     self.report(f"Method '{node.name}.{name}' does not match interface '{interface.name}'", node)
         for method in node.methods:
-            self.callable_body(method, flow, owner)
+            self.callable_body(method, flow, None if method.static else owner)
 
     @staticmethod
     def same_type(a, b):
@@ -352,14 +360,23 @@ class Checker:
             if node.name in flow.declared and not self.same_type(flow.declared[node.name], expected):
                 self.report(f"Variable '{node.name}' already has an annotation", node)
             self.require(actual, expected, f"Variable '{node.name}'", node)
+            if node.name in flow.constants:
+                self.report(f"Constant '{node.name}' cannot be redeclared", node)
+            if node.constant:
+                flow.constants.add(node.name)
             flow.declared[node.name] = expected
-            flow.values[node.name] = expected
+            flow.values[node.name] = actual if expected == "array" and self.index_type(actual) is not None else expected
         elif isinstance(node, ast.Assign):
             name = node.variable.name
+            if name in flow.constants:
+                self.report(f"Constant '{name}' cannot be reassigned", node)
             actual = self.expression(node.value, flow)
             self.require(actual, flow.declared.get(name), f"Variable '{name}'", node)
-            flow.values[name] = flow.declared.get(name, actual)
+            declared = flow.declared.get(name)
+            flow.values[name] = actual if declared in (None, "array") else declared
         elif isinstance(node, ast.GlobalAssign):
+            if node.name in self.module.constants:
+                self.report(f"Constant '{node.name}' cannot be reassigned", node)
             actual = self.expression(node.value, flow)
             self.require(actual, self.annotation(self.module.globals.get(node.name)), f"Global '{node.name}'", node)
         elif isinstance(node, ast.SetItem):
@@ -444,6 +461,7 @@ class Checker:
         if not paths:
             return False
         names = set.intersection(*(set(path.values) for path in paths))
+        flow.constants.update(set.intersection(*(path.constants for path in paths)))
         for name in names:
             flow.values[name] = union(path.values[name] for path in paths)
             declarations = [path.declared.get(name) for path in paths]
@@ -525,8 +543,8 @@ class Checker:
 
     @staticmethod
     def index_type(value, key=False):
-        if isinstance(value, tuple) and value[0] in ("list", "dictionary"):
-            return value[1][0 if key or value[0] == "list" else 1]
+        if isinstance(value, tuple) and value[0] in ("list", "dictionary", "array"):
+            return value[1][1 if value[0] == "dictionary" and not key else 0]
         if value == "string" and not key:
             return "string"
         return None
@@ -587,6 +605,18 @@ class Checker:
                     self.report(f"Module '{node.namespace}' does not export '{node.name}'", node)
             elif isinstance(source, str):
                 result = _STANDARD_RETURNS.get(source, {}).get(node.name)
+                if source == "std/array":
+                    size = {"new": 1, "matrix": 3}.get(node.name)
+                    if size is not None:
+                        supplied = (node.arguments[size] if len(node.arguments) > size else
+                                    next((value for key, value in node.named_arguments if key == "item_type"), None))
+                        item = supplied.value if isinstance(supplied, ast.String) and supplied.value in RECORD_FIELD_TYPES else None
+                        row = ("array", (item,)) if item is not None else "array"
+                        result = ("array", (row,)) if node.name == "matrix" else row
+                    elif node.name == "read_only":
+                        result = "array"
+                    elif node.name == "to_list":
+                        result = "list"
                 if source == "std/record" and node.name == "from_dict" and node.arguments and isinstance(node.arguments[0], ast.String):
                     name = node.arguments[0].value
                     alias, _, key = name.rpartition(".")
@@ -596,6 +626,16 @@ class Checker:
                         result = declaration
             else:
                 owner = flow.values.get(node.namespace)
+                if owner is None:
+                    klass = self.module.declarations.get(node.namespace)
+                    seen = set()
+                    while isinstance(klass, Declaration) and isinstance(klass.node, ast.Class) and klass not in seen:
+                        seen.add(klass)
+                        method = next((m for m in klass.node.methods if m.static and m.name == node.name), None)
+                        if method is not None:
+                            sig = self.signature(method, klass.module)
+                            break
+                        klass = nominal_base(klass)
         elif node.receiver is None:
             declaration = self.module.declarations.get(node.name)
             if declaration is not None and isinstance(declaration.node, (ast.Class, ast.Function)):

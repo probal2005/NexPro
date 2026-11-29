@@ -13,7 +13,7 @@ from nexpro.host import configure_host, reset_host
 from nexpro.loader import load_program as load_modules, package_scope
 from nexpro.package_store import install, publish, write_lock
 from nexpro.project import MANIFEST, PackageGraph, find_project, init_project
-from nexpro.standard import _configure_stdio
+from nexpro.standard import _PROGRAM_ARGUMENTS, _configure_stdio
 from nexpro.testing import run_case
 
 
@@ -178,7 +178,13 @@ def main(argv=None):
     commands.add_parser("version", help="Show the NexPro version")
     commands.add_parser("debug-adapter", help="Start the VS Code debug adapter")
     commands.add_parser("help", help="Show this help message")
-    args = parser.parse_args(argv)
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    program_arguments = ()
+    if arguments[:1] == ["run"] and "--" in arguments:
+        separator = arguments.index("--")
+        program_arguments = tuple(arguments[separator + 1:])
+        arguments = arguments[:separator]
+    args = parser.parse_args(arguments)
 
     if args.command in (None, "help"):
         parser.print_help()
@@ -249,9 +255,11 @@ def main(argv=None):
         if args.command == "run":
             trace = (lambda line: print(line, file=sys.stderr)) if args.trace else None
             token = configure_host(args.io_root, args.allow_network, args.allow_python)
+            arguments_token = _PROGRAM_ARGUMENTS.set(program_arguments)
             try:
                 run_file(args.source, trace=trace, project_root=root, graph=graph)
             finally:
+                _PROGRAM_ARGUMENTS.reset(arguments_token)
                 reset_host(token)
         else:
             output = args.output or args.source.with_suffix(".py")

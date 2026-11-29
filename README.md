@@ -14,7 +14,7 @@ declarations, or use the same program from a terminal or as standalone Python.
 
 ## Learn NexPro
 
-Follow the [73-lesson Learn NexPro 8.7 course](learn%20nexpro/README.md) from
+Follow the [74-lesson Learn NexPro 8.8 course](learn%20nexpro/README.md) from
 your first `.pa` program to a local API and demand forecast. Use the
 [language inventory](learn%20nexpro/language-inventory.md) as a reference
 and the [advanced project lab](learn%20nexpro/advanced-project-lab.md) for practice.
@@ -80,11 +80,11 @@ or attach imported sibling `.pa` files. Select **Stop** to interrupt a running p
 ### Install the CLI
 
 Use Python 3.11 or later. Download the wheel from the
-[8.7.0 release](https://github.com/probal2005/NexPro/releases/tag/v8.7.0),
+[8.8.0 release](https://github.com/probal2005/NexPro/releases/tag/v8.8.0),
 then run these commands from your download directory.
 
 ```sh
-python -m pip install ./nexpro-8.7.0-py3-none-any.whl
+python -m pip install ./nexpro-8.8.0-py3-none-any.whl
 nexpro version
 ```
 
@@ -154,7 +154,7 @@ Ada
 
 | Command | What it does |
 | --- | --- |
-| `nexpro run file.pa` | Run a program. Add `--trace` to see executed source locations on standard error. |
+| `nexpro run file.pa` | Run a program. Add `--trace` to see executed source locations on standard error. Pass program arguments after `--`. |
 | `nexpro check file.pa` | Check syntax, imports, and export declarations without running the program. Add `--types` for [static checking](docs/types.md). Use `--project` to include the project entry and native tests, or `--json` for structured diagnostics. |
 | `nexpro compile file.pa -o file.py` | Generate standalone Python. Omit `-o` to write a sibling `.py` file. |
 | `nexpro init my-project` | Create a starter file and project manifest. |

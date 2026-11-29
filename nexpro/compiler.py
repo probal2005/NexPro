@@ -78,7 +78,9 @@ def _call(scope, globals_, functions, aliases, namespace, name, arguments, named
             return local.invoke(arguments, named)
     if namespace is not None and namespace not in aliases:
         owner = scope.get(namespace, globals_.get(namespace))
-        if isinstance(owner, _Instance):
+        if owner is None:
+            owner = functions.get(namespace)
+        if isinstance(owner, (_Instance, _Class)):
             return _invoke_method(owner, name, arguments, named)
     target = functions if namespace is None else _module(aliases, namespace)[1]
     if name not in target:
@@ -189,6 +191,7 @@ def _set_item(sequence, index, value):
 if __name__ == '__main__':
     _configure_stdio()
     try:
+        _set_compiled_arguments()
         _compiled_host_args()
 """
 
@@ -390,7 +393,7 @@ def _statements(statements, lines, indent, method_table=None):
         elif isinstance(statement, Let):
             value = _expression(statement.value, lines, indent)
             lines.emit(f"{indent}_scope.declare({statement.name!r}, {statement.annotation!r}, {value}, "
-                       "lambda name: _resolve_annotation(_functions, _aliases, name))", statement)
+                       f"lambda name: _resolve_annotation(_functions, _aliases, name), {statement.constant!r})", statement)
         elif isinstance(statement, Assign):
             value = _expression(statement.value, lines, indent)
             lines.append(f"{indent}_scope[{statement.variable.name!r}] = {value}")
@@ -585,7 +588,9 @@ def _statements(statements, lines, indent, method_table=None):
                 binding = f"_binding_{len(lines)}"
                 temporary = f"{{{statement.name!r}: {entry}}}"
                 lines.append(f"{indent}{binding} = _function_value({temporary}, {statement.name!r})")
-                if method_table:
+                if method_table and statement.static:
+                    lines.append(f"{indent}{binding}.static = True")
+                if method_table and not statement.static:
                     params = tuple((key, statement.parameter_types.get(key)) for key in statement.parameters[1:])
                     if (statement.return_type is not None and all(kind is not None for _, kind in params)
                             and not (statement.variadic or statement.keyword_rest or statement.type_parameters)):

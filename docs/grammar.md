@@ -9,7 +9,7 @@ type_parameters -> "[" IDENTIFIER ("," IDENTIFIER)* "]"
 decorators     -> "decorated" "by" expression ("," expression)*
 generator      -> "generator" function
 class          -> "class" IDENTIFIER ("extends" qualified)? ("implements" qualified ("," qualified)*)?
-                  (function | "abstract" IDENTIFIER)* "end"
+                  (("static"? function) | "abstract" IDENTIFIER)* "end"
 interface      -> "interface" IDENTIFIER ("method" IDENTIFIER ("(" parameters? ")" "->" type)?)* "end"
 enum           -> "enum" IDENTIFIER ("variant" IDENTIFIER)+ "end"
 qualified      -> IDENTIFIER ("." IDENTIFIER)?
@@ -28,7 +28,7 @@ parameter      -> IDENTIFIER (":" type)? ("=" expression)?
 function_body  -> statement*
 block          -> statement*
 statement      -> assignment
-                | "let" IDENTIFIER ":" type "=" expression
+                | ("let" | "const") IDENTIFIER ":" type "=" expression
                 | "global" IDENTIFIER "=" expression
                 | "pass"
                 | function | generator

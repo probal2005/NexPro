@@ -4,6 +4,13 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## v8.8.0
+
+- Added CLI program arguments, constant bindings, public static methods, and superclass method references.
+- Added typed fixed arrays, custom sorting, Unicode text builders, regular expressions, lazy streams, and optional helpers.
+- Added chained errors, local and zoned date/time, elapsed durations, calendar periods, and a reproducible memory profile.
+- Added IntelliJ setup instructions and runnable language foundations examples.
+
 ## v8.7.0
 
 - Added typed local bindings and opt-in static checks with `nexpro check --types`.

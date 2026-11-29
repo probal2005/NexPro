@@ -1,6 +1,6 @@
 # Learn NexPro
 
-Learn NexPro 8.7 in 73 numbered lessons, from your first program to a
+Learn NexPro 8.8 in 74 numbered lessons, from your first program to a
 SQLite-backed API and a local demand forecast. Start at lesson 01 or jump to the language, data, and API
 topics that fit your project.
 
@@ -124,6 +124,10 @@ Use the [advanced project lab](advanced-project-lab.md) to practice with ten liv
 71. [Null and pattern narrowing](71-type-narrowing.md)
 72. [Typed interfaces and generic functions](72-interfaces-and-generics.md)
 73. [Exhaustive enums and imported types](73-enums-and-imports.md)
+
+## Language foundations in NexPro 8.8
+
+74. [Language foundations](74-foundations.md)
 
 ## References
 

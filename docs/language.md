@@ -1,6 +1,6 @@
 # NexPro language reference
 
-This reference and the [grammar](grammar.md) and the [type reference](types.md) describe the supported language. The CLI interpreter and compiler use the same parser. A program is
+This reference and the [grammar](grammar.md) and the [type reference](types.md) and [foundations reference](foundations.md) describe the supported language. The CLI interpreter and compiler use the same parser. A program is
 UTF-8 text, typically saved with a `.pa` extension.
 
 ## Source text and values
