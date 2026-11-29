@@ -10,3 +10,12 @@ catch (error)
     caught = true
 end
 assert caught
+
+chain = []
+for n in range(99)
+    append(chain, {"id": f"C{n}", "requires": [f"C{n + 1}"]})
+end
+append(chain, {"id": "C99", "requires": []})
+result = rules.report({"courses": chain, "completed": []})
+assert result["courses"][0]["course"] == "C0"
+assert len(result["courses"][0]["missing"]) == 99

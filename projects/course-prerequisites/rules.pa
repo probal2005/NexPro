@@ -1,36 +1,47 @@
+import "std/list" as lists
 export report
 
-function cycle(id, courses, states)
-    state = get(states, id, null)
-    if state != null
-        return state == "visiting" or state == "cycle"
-    end
-    states[id] = "visiting"
-    for parent in courses[id]
-        if cycle(parent, courses, states)
-            states[id] = "cycle"
-            return true
-        end
-    end
-    states[id] = "clear"
-    return false
-end
-
-function missing(id, courses, completed, seen)
-    if get(seen, id, false)
-        return []
-    end
-    seen[id] = true
-    result = []
-    for parent in courses[id]
-        if not get(completed, parent, false) and not get(seen, parent, false)
-            append(result, parent)
-            for item in missing(parent, courses, completed, seen)
-                append(result, item)
+# Clear leaves and their dependents. Courses still pending reach a cycle.
+function acyclic_courses(courses)
+    clear = {}
+    changed = true
+    while changed
+        changed = false
+        for id in keys(courses)
+            if not get(clear, id, false)
+                ready = true
+                for parent in courses[id]
+                    if not get(clear, parent, false)
+                        ready = false
+                        break
+                    end
+                end
+                if ready
+                    clear[id] = true
+                    changed = true
+                end
             end
         end
     end
-    return result
+    return clear
+end
+
+function missing(id, courses, completed)
+    pending = []
+    for parent in courses[id]
+        append(pending, parent)
+    end
+    seen = {}
+    while len(pending) > 0
+        parent = lists.pop(pending)
+        if not get(completed, parent, false) and not get(seen, parent, false)
+            seen[parent] = true
+            for ancestor in courses[parent]
+                append(pending, ancestor)
+            end
+        end
+    end
+    return sorted(keys(seen))
 end
 
 function report(data: dictionary) -> dictionary
@@ -60,15 +71,15 @@ function report(data: dictionary) -> dictionary
         completed[id] = true
     end
     rows = []
-    states = {}
+    clear = acyclic_courses(courses)
     for id in sorted(keys(courses))
         if not get(completed, id, false)
             status = "available"
             needed = []
-            if cycle(id, courses, states)
+            if not get(clear, id, false)
                 status = "cycle_dependency"
             else
-                needed = sorted(missing(id, courses, completed, {}))
+                needed = missing(id, courses, completed)
                 if len(needed) > 0
                     status = "blocked"
                 end
