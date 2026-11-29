@@ -7,6 +7,38 @@ const list = (label, itemName, item) => ({ type: 'list', label, itemName, item }
 const rows = (label, itemName, fields) => list(label, itemName, object(fields));
 
 export const schemas = {
+  'conference-schedule': object({
+    sessions: rows('Sessions', 'Session', {
+      title: text('Title'), speaker: text('Speaker'), track: text('Track'),
+      start: text('Starts (HH:MM)'), finish: text('Ends (HH:MM)'),
+    }),
+  }),
+  'bilingual-notices': object({
+    date: text('Notice date (YYYY-MM-DD)'), places: number('Number of places', '1'),
+    english: multiline('Notice in English'), bengali: multiline('Notice in Bengali'),
+  }),
+  'course-prerequisites': object({
+    completed: list('Completed courses', 'Course', text('Completed course ID')),
+    courses: rows('Courses', 'Course', {
+      id: text('Course ID'), requires: list('Prerequisites', 'Prerequisite', text('Prerequisite ID')),
+    }),
+  }),
+  'museum-catalog': object({
+    exhibits: rows('Exhibits', 'Exhibit', {
+      title: text('Exhibit title'), category: text('Category'), summary: multiline('Description'), source: text('Source URL'),
+    }),
+  }),
+  'energy-audit-dashboard': object({
+    months: rows('Months', 'Month', {
+      month: text('Month (YYYY-MM)'), current_kwh: number('Current kWh', '1'), baseline_kwh: number('Baseline kWh', '1'),
+    }),
+  }),
+  'community-signup': object({
+    session: text('Selected session'), time: text('Selected time (HH:MM)'), party_size: number('Group size', '1', 1),
+    sessions: rows('Sessions', 'Session', {
+      name: text('Session name'), time: text('Scheduled time (HH:MM)'), seats: number('Seats available', '1'),
+    }),
+  }),
   'payment-settlement': object({sales: multiline('Sales, refunds and fees CSV'), payouts: multiline('Processor payouts CSV')}),
   'grant-spending': object({allocations: multiline('Grant allocations CSV'), expenses: multiline('Expenses CSV')}),
   'recall-traceback': object({lot: text('Recalled lot ID'), shipments: multiline('Shipment records CSV')}),

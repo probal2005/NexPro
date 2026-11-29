@@ -34,6 +34,15 @@ const liveProjects = [{
   title: 'Bill Splitter',
   description: 'Divide a bill into shares that add up to the exact total.',
 }];
+const python = process.env.NEXPRO_PYTHON || 'python3';
+const runNexPro = (file, args = [], input) => execFileSync(python,
+  ['-m', 'nexpro.cli', 'run', file, ...args], {
+    input, encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' },
+  });
+const webPortfolio = new Set([
+  'conference-schedule', 'bilingual-notices', 'course-prerequisites',
+  'museum-catalog', 'energy-audit-dashboard', 'community-signup',
+]);
 for (const project of await readdir('projects', { withFileTypes: true })) {
   if (!project.isDirectory() || project.name === 'bill-splitter') continue;
   const folder = `projects/${project.name}`;
@@ -61,12 +70,19 @@ for (const project of await readdir('projects', { withFileTypes: true })) {
   if (liveDemo) {
     liveProjects.push({ slug: project.name, title, description });
   }
+  if (webPortfolio.has(project.name)) {
+    const report = JSON.parse(runNexPro(`${folder}/main.pa`, [], program.input + '\n'));
+    const input = JSON.stringify({ project: project.name, title, description, report }) + '\n';
+    await writeFile(`dist/${folder}/preview.html`, runNexPro('examples/web-portfolio/render.pa', [], input));
+  }
   if (Object.hasOwn(schemas, project.name)) {
     const moduleDownloads = Object.keys(modules).map(name =>
       `<a href="/projects/${encodeURIComponent(project.name)}/${encodeURIComponent(name)}" download>Download ${escape(name)}</a>`
     ).join('\n      ');
     const page = demoTemplate
       .replace('<!-- NEXPRO_MODULE_DOWNLOADS -->', () => moduleDownloads)
+      .replace('<!-- NEXPRO_PROJECT_PREVIEW -->', webPortfolio.has(project.name)
+        ? '<a href="preview.html">Open sample web report</a>' : '')
       .replaceAll('__PROJECT_SLUG__', () => escape(project.name))
       .replaceAll('__PROJECT_TITLE__', () => escape(title))
       .replaceAll('__PROJECT_DESCRIPTION__', () => escape(description));
@@ -83,11 +99,6 @@ liveProjects.push({
 });
 const webExamples = 'dist/examples/web-platform';
 await mkdir(`${webExamples}/assets`, { recursive: true });
-const python = process.env.NEXPRO_PYTHON || 'python3';
-const runNexPro = (file, args = [], input) => execFileSync(python,
-  ['-m', 'nexpro.cli', 'run', file, ...args], {
-    input, encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' },
-  });
 runNexPro('examples/web-platform/site.pa', ['--io-root', webExamples]);
 const reconciliation = runNexPro('examples/supplier-reconciliation/main.pa', [],
   await readFile('examples/supplier-reconciliation/sample.json'));
@@ -115,6 +126,8 @@ liveProjects.push(
   { href: '/examples/web-platform/reference.html', title: 'HTML Reference Practice', description: 'Explore formatting, column groups, and short forms quizzes.' },
   { href: '/examples/web-platform/report.html', title: 'Supplier Reconciliation Report', description: 'Review accepted, rejected, and unmatched rows in a responsive HTML table.' },
 );
+await mkdir('dist/examples/web-portfolio', { recursive: true });
+await writeFile('dist/examples/web-portfolio/reports.css', runNexPro('examples/web-portfolio/style.pa'));
 const projectLinks = liveProjects.map(({ slug, href, title, description }) => (
   `<li><a href="${href ?? `/projects/${encodeURIComponent(slug)}/`}">` +
   `<strong>${escape(title)}</strong><span>${escape(description)}</span></a></li>`

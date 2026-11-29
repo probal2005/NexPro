@@ -1,0 +1,35 @@
+import "std/time" as time
+import "std/list" as lists
+export report
+
+function report(data: dictionary) -> dictionary
+    sessions = []
+    seen = {}
+    for row in data["sessions"]
+        start = row["start"]
+        finish = row["finish"]
+        if time.format(time.local_time(start))[:5] != start or time.format(time.local_time(finish))[:5] != finish or start >= finish
+            throw "invalid_input", "Use HH:MM and an end time after the start."
+        end
+        title = trim(row["title"])
+        speaker = trim(row["speaker"])
+        track = trim(row["track"])
+        if title == "" or speaker == "" or track == "" or get(seen, title, false)
+            throw "invalid_input", "Each session needs a unique title, speaker and track."
+        end
+        seen[title] = true
+        append(sessions, {"track": track, "start": start, "finish": finish, "title": title, "speaker": speaker})
+    end
+    agenda = lists.sort_by(sessions, |row| (row["track"], row["start"], row["title"]))
+    conflicts = []
+    for i in range(len(agenda))
+        first = agenda[i]
+        for j in range(i + 1, len(agenda))
+            second = agenda[j]
+            if lower(first["speaker"]) == lower(second["speaker"]) and first["start"] < second["finish"] and second["start"] < first["finish"]
+                append(conflicts, {"speaker": first["speaker"], "first": first["title"], "second": second["title"]})
+            end
+        end
+    end
+    return {"agenda": agenda, "speaker_conflicts": conflicts}
+end

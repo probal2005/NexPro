@@ -1,0 +1,15 @@
+import "std/date" as dates
+import "std/locale" as locale
+export report
+
+function report(data: dictionary) -> dictionary
+    day = dates.parse(data["date"])
+    places = data["places"]
+    if type_of(places) != "integer" or places < 0 or trim(data["english"]) == "" or trim(data["bengali"]) == ""
+        throw "invalid_input", "Provide both notices and a nonnegative integer place count."
+    end
+    return {"notices": [
+        {"language": "en-US", "date": locale.date(day, "en-US"), "places": locale.number(places, "en-US"), "notice": trim(data["english"])},
+        {"language": "bn-BD", "date": locale.date(day, "bn-BD"), "places": locale.number(places, "bn-BD"), "notice": trim(data["bengali"])}
+    ]}
+end

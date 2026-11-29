@@ -190,6 +190,20 @@ try {
   await page.getByRole('button', { name: 'Run project' }).click();
   await page.getByText('Result updated.', { exact: true }).waitFor();
   assert.equal(JSON.parse(await page.locator('#raw-result').textContent()).months, 2);
+  for (const [slug, expected] of [
+    ['conference-schedule', 'Speaker conflicts'], ['bilingual-notices', 'সবার জন্য পাঠের দিন'],
+    ['course-prerequisites', 'Dependency cycle'], ['museum-catalog', 'Astrolabe'],
+    ['energy-audit-dashboard', 'Monthly energy use in kWh'], ['community-signup', 'This group fits.'],
+  ]) {
+    await page.goto(new URL(`projects/${slug}/preview.html`, base).href);
+    await page.getByText(expected, { exact: true }).first().waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), slug);
+    await page.getByRole('link', { name: 'Open editable form' }).click();
+    await page.getByText('Result updated.', { exact: true }).waitFor();
+  }
+  await page.getByLabel('Group size').fill('9');
+  await page.getByRole('button', { name: 'Run project' }).click();
+  await page.waitForFunction(() => JSON.parse(document.querySelector('#raw-result').textContent).fits === false);
   assert.deepEqual(external, []);
   console.log('Browser smoke passed: imported form, exact integers, mobile report, CSV download, project diagnostics, test failures, sharing, and two-file CSV validation.');
 } finally {

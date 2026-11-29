@@ -1,0 +1,23 @@
+import "std/list" as lists
+export report
+
+function report(data: dictionary) -> dictionary
+    readings = []
+    seen = {}
+    current_total = 0
+    baseline_total = 0
+    for row in data["months"]
+        month = trim(row["month"])
+        current = row["current_kwh"]
+        baseline = row["baseline_kwh"]
+        if month == "" or get(seen, month, false) or type_of(current) != "integer" or type_of(baseline) != "integer" or min([current, baseline]) < 0
+            throw "invalid_input", "Use unique month labels and nonnegative whole kWh."
+        end
+        seen[month] = true
+        append(readings, {"month": month, "current_kwh": current, "baseline_kwh": baseline, "change_kwh": current - baseline})
+        current_total = current_total + current
+        baseline_total = baseline_total + baseline
+    end
+    return {"months": lists.sort_by(readings, |row| row["month"]), "current_kwh": current_total,
+        "baseline_kwh": baseline_total, "change_kwh": current_total - baseline_total}
+end

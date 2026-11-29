@@ -1,0 +1,145 @@
+import "std/html" as html
+import "std/json" as json
+
+function node(tag, attrs, children) -> html_node
+    return html.element(tag, attrs, children)
+end
+
+function title(text) -> html_node
+    return node("h2", null, text)
+end
+
+function wrap(table) -> html_node
+    return node("div", {"class": "table-scroll", "tabindex": 0, "role": "region", "aria-label": "Report table"}, table)
+end
+
+function conference(report)
+    tracks = {}
+    for row in report["agenda"]
+        track = row["track"]
+        rows = get(tracks, track, [])
+        append(rows, [row["start"], row["finish"], row["title"], row["speaker"]])
+        tracks[track] = rows
+    end
+    return [
+        [wrap(html.table(track, ["Start", "End", "Session", "Speaker"], tracks[track])) for track in sorted(keys(tracks))],
+        title("Speaker conflicts"),
+        node("ul", null, [node("li", null, f"{row['speaker']}: {row['first']} overlaps {row['second']}.") for row in report["speaker_conflicts"]])
+    ]
+end
+
+function notices(report)
+    return node("div", {"class": "cards"}, [
+        node("section", {"lang": row["language"], "class": "card"}, [
+            title(row["notice"]), node("p", null, row["date"]),
+            node("p", null, [node("strong", null, row["places"]), " ", place_label(row["language"])])
+        ]) for row in report["notices"]
+    ])
+end
+
+function place_label(language)
+    if language == "bn-BD"
+        return "টি আসন"
+    end
+    return "places"
+end
+
+function courses(report)
+    return wrap(html.table("Eligibility", ["Course", "Status", "Missing prerequisites"], [
+        [row["course"], replace_status(row["status"]), join(row["missing"], ", ")] for row in report["courses"]
+    ]))
+end
+
+function replace_status(value)
+    match value
+        case value "cycle_dependency"
+            return "Dependency cycle"
+        case value "blocked"
+            return "Blocked"
+        else
+            return "Available"
+    end
+end
+
+function catalog(report)
+    categories = {}
+    for row in report["exhibits"]
+        group = get(categories, row["category"], [])
+        append(group, row)
+        categories[row["category"]] = group
+    end
+    names = sorted(keys(categories))
+    navigation = node("nav", {"aria-label": "Catalog categories"}, node("ul", null, [
+        node("li", null, node("a", {"href": f"#category-{index}"}, names[index])) for index in range(len(names))
+    ]))
+    sections = [
+        node("section", {"id": f"category-{index}", "class": "card"}, [
+            title(names[index]),
+            [node("details", null, [
+                node("summary", null, row["title"]), node("p", null, row["summary"]),
+                node("a", {"href": row["source"]}, "Visit the source")
+            ]) for row in categories[names[index]]]
+        ]) for index in range(len(names))
+    ]
+    return [navigation, sections]
+end
+
+function energy(report)
+    scale = 1
+    for row in report["months"]
+        scale = max([scale, row["current_kwh"], row["baseline_kwh"]])
+    end
+    chart = node("div", {"class": "chart"}, [
+        node("section", {"class": "card"}, [
+            node("h3", null, row["month"]), node("span", null, f"Current · {row['current_kwh']} kWh"),
+            node("progress", {"class": "current", "max": scale, "value": row["current_kwh"], "aria-label": f"{row['month']} current usage"}, null),
+            node("span", null, f"Baseline · {row['baseline_kwh']} kWh"),
+            node("progress", {"max": scale, "value": row["baseline_kwh"], "aria-label": f"{row['month']} baseline usage"}, null)
+        ]) for row in report["months"]
+    ])
+    return [title("Energy use"), chart, wrap(html.table("Monthly energy use in kWh", ["Month", "Current", "Baseline", "Change"], [
+        [row["month"], row["current_kwh"], row["baseline_kwh"], row["change_kwh"]] for row in report["months"]
+    ]))]
+end
+
+function signup(report)
+    verdict = "This group fits."
+    if not report["fits"]
+        verdict = "The group exceeds capacity."
+    end
+    return node("section", {"class": "card"}, [
+        title(report["session"]), node("p", null, verdict),
+        node("dl", null, [
+            node("dt", null, "Time"), node("dd", null, report["time"]),
+            node("dt", null, "Requested seats"), node("dd", null, report["requested"]),
+            node("dt", null, "Remaining seats"), node("dd", null, report["remaining_seats"])
+        ]),
+        node("p", null, "Preview only. No seats are reserved.")
+    ])
+end
+
+input_data = json.parse(input())
+kind = input_data["project"]
+report = input_data["report"]
+parts = []
+match kind
+    case value "conference-schedule"
+        parts = conference(report)
+    case value "bilingual-notices"
+        parts = notices(report)
+    case value "course-prerequisites"
+        parts = courses(report)
+    case value "museum-catalog"
+        parts = catalog(report)
+    case value "energy-audit-dashboard"
+        parts = energy(report)
+    case value "community-signup"
+        parts = signup(report)
+    else
+        throw "invalid_input", "Unknown report project."
+end
+name = input_data["title"]
+say html.document(name, node("main", null, [
+    node("header", null, [node("h1", null, name), node("p", null, input_data["description"]),
+        node("a", {"href": "./", "class": "open-form"}, "Open editable form")]), parts
+]), {"styles": ["../../examples/web-portfolio/reports.css"]})

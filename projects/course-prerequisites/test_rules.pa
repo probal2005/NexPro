@@ -1,0 +1,12 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.report(json.parse('{"completed":["Intro"],"courses":[{"id":"Intro","requires":[]},{"id":"Data","requires":["Intro"]},{"id":"Capstone","requires":["Data"]},{"id":"Loop A","requires":["Loop B"]},{"id":"Loop B","requires":["Loop A"]}]}'))) == json.stringify(json.parse('{"courses":[{"course":"Capstone","status":"blocked","missing":["Data"]},{"course":"Data","status":"available","missing":[]},{"course":"Loop A","status":"cycle_dependency","missing":[]},{"course":"Loop B","status":"cycle_dependency","missing":[]}]}'))
+caught = false
+try
+    rules.report(json.parse('{"completed":[],"courses":[{"id":"Intro","requires":["Unknown"]}]}'))
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

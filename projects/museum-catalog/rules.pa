@@ -1,0 +1,18 @@
+import "std/forms" as forms
+import "std/list" as lists
+export report
+
+function report(data: dictionary) -> dictionary
+    rows = []
+    for item in data["exhibits"]
+        title = trim(item["title"])
+        category = trim(item["category"])
+        summary = trim(item["summary"])
+        checked = forms.validate({"source": item["source"]}, {"source": {"type": "url", "required": true}})
+        if title == "" or category == "" or summary == "" or not checked["ok"]
+            throw "invalid_input", "Each exhibit needs a title, category, summary and HTTP(S) source URL."
+        end
+        append(rows, {"category": category, "title": title, "summary": summary, "source": checked["values"]["source"]})
+    end
+    return {"exhibits": lists.sort_by(rows, |row| (row["category"], row["title"]))}
+end

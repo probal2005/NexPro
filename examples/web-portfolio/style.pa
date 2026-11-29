@@ -1,0 +1,26 @@
+import "std/css" as css
+
+say css.stylesheet([
+    css.rule(":root", {"font-family": "system-ui, sans-serif", "color": "#21333c", "background": "#f3f7f7", "line-height": 1.55}),
+    css.rule("*", {"box-sizing": "border-box"}),
+    css.rule("body", {"margin": 0}),
+    css.rule("main", {"inline-size": "min(calc(100% - 2rem), 65rem)", "margin-inline": "auto", "padding-block": "clamp(2rem, 6vw, 4rem)"}),
+    css.rule("header", {"border-block-end": "1px solid #b8ccca", "margin-block-end": "1.8rem", "padding-block-end": "1rem"}),
+    css.rule("h1", {"font-size": "clamp(2rem, 5vw, 4rem)", "line-height": 1.08, "margin-block-start": 0, "overflow-wrap": "anywhere"}),
+    css.rule("a", {"color": "#005956"}),
+    css.rule(":focus-visible", {"outline": "3px solid #795500", "outline-offset": "3px"}),
+    css.rule(".open-form", {"display": "inline-block", "padding": ".5rem .85rem", "border": "1px solid #005956", "border-radius": ".35rem"}),
+    css.rule(".cards, .chart", {"display": "grid", "gap": ".9rem", "grid-template-columns": "1fr"}),
+    css.rule(".card", {"background": "#fff", "border": "1px solid #b8ccca", "padding": "1rem", "border-radius": ".65rem", "min-inline-size": 0, "margin-block-end": ".75rem", "overflow-wrap": "anywhere"}),
+    css.rule("summary", {"font-weight": 650, "cursor": "pointer"}),
+    css.rule(".table-scroll", {"overflow-x": "auto", "margin-block": "1rem"}),
+    css.rule("table", {"inline-size": "100%", "border-collapse": "collapse", "background": "#fff"}),
+    css.rule("caption", {"text-align": "start", "padding-block": ".4rem", "font-weight": 700}),
+    css.rule("th, td", {"text-align": "start", "padding": ".55rem", "border-block-end": "1px solid #b8ccca", "overflow-wrap": "anywhere"}),
+    css.rule("th", {"background": "#deeeea"}),
+    css.rule("progress", {"inline-size": "100%", "display": "block", "accent-color": "#626e79", "margin-block-end": ".6rem"}),
+    css.rule("progress.current", {"accent-color": "#19736c"}),
+    css.rule("dt", {"font-weight": 650}),
+    css.rule("nav ul", {"display": "flex", "gap": "1.4rem", "flex-wrap": "wrap"}),
+    css.media("(min-width: 42rem)", [css.rule(".cards, .chart", {"grid-template-columns": "repeat(2, minmax(0, 1fr))"})])
+])

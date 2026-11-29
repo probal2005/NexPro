@@ -1,0 +1,27 @@
+import "std/time" as time
+export report
+
+function report(data: dictionary) -> dictionary
+    sessions = {}
+    for row in data["sessions"]
+        name = trim(row["name"])
+        starts = row["time"]
+        seats = row["seats"]
+        if time.format(time.local_time(starts))[:5] != starts or name == "" or get(sessions, name, null) != null or type_of(seats) != "integer" or seats < 0
+            throw "invalid_input", "Use unique session names, HH:MM times and nonnegative seat counts."
+        end
+        sessions[name] = {"time": starts, "seats": seats}
+    end
+    session_name = trim(data["session"])
+    session = get(sessions, session_name, null)
+    count = data["party_size"]
+    if session == null or type_of(count) != "integer" or count < 1 or data["time"] != session["time"]
+        throw "invalid_input", "Choose a listed session and time with a positive party size."
+    end
+    accepted = count <= session["seats"]
+    remaining = session["seats"]
+    if accepted
+        remaining = remaining - count
+    end
+    return {"session": session_name, "time": session["time"], "requested": count, "fits": accepted, "remaining_seats": remaining}
+end

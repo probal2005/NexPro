@@ -1,0 +1,12 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.report(json.parse('{"session":"Reading circle","time":"10:00","party_size":3,"sessions":[{"name":"Reading circle","time":"10:00","seats":8}]}'))) == json.stringify(json.parse('{"session":"Reading circle","time":"10:00","requested":3,"fits":true,"remaining_seats":5}'))
+caught = false
+try
+    rules.report(json.parse('{"session":"Reading circle","time":"11:00","party_size":3,"sessions":[{"name":"Reading circle","time":"10:00","seats":8}]}'))
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

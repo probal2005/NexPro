@@ -1,0 +1,80 @@
+export report
+
+function cycle(id, courses, states)
+    state = get(states, id, null)
+    if state != null
+        return state == "visiting" or state == "cycle"
+    end
+    states[id] = "visiting"
+    for parent in courses[id]
+        if cycle(parent, courses, states)
+            states[id] = "cycle"
+            return true
+        end
+    end
+    states[id] = "clear"
+    return false
+end
+
+function missing(id, courses, completed, seen)
+    if get(seen, id, false)
+        return []
+    end
+    seen[id] = true
+    result = []
+    for parent in courses[id]
+        if not get(completed, parent, false) and not get(seen, parent, false)
+            append(result, parent)
+            for item in missing(parent, courses, completed, seen)
+                append(result, item)
+            end
+        end
+    end
+    return result
+end
+
+function report(data: dictionary) -> dictionary
+    courses = {}
+    if len(data["courses"]) > 100
+        throw "invalid_input", "Use at most 100 courses."
+    end
+    for row in data["courses"]
+        id = trim(row["id"])
+        if id == "" or get(courses, id, null) != null
+            throw "invalid_input", "Course IDs must be unique and nonempty."
+        end
+        courses[id] = row["requires"]
+    end
+    for id in keys(courses)
+        for parent in courses[id]
+            if get(courses, parent, null) == null
+                throw "invalid_input", "A prerequisite references an unknown course."
+            end
+        end
+    end
+    completed = {}
+    for id in data["completed"]
+        if get(courses, id, null) == null
+            throw "invalid_input", "Completed ID is not in the course list."
+        end
+        completed[id] = true
+    end
+    rows = []
+    states = {}
+    for id in sorted(keys(courses))
+        if not get(completed, id, false)
+            status = "available"
+            needed = []
+            if cycle(id, courses, states)
+                status = "cycle_dependency"
+            else
+                needed = sorted(missing(id, courses, completed, {}))
+                if len(needed) > 0
+                    status = "blocked"
+                end
+            end
+            append(rows, {"course": id, "status": status, "missing": needed})
+        end
+    end
+    return {"courses": rows}
+end

@@ -1,0 +1,1 @@
+{"completed":["Intro"],"courses":[{"id":"Intro","requires":[]},{"id":"Data","requires":["Intro"]},{"id":"Capstone","requires":["Data"]},{"id":"Loop A","requires":["Loop B"]},{"id":"Loop B","requires":["Loop A"]}]}

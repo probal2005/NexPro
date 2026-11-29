@@ -88,3 +88,14 @@ Follow the [advanced project lab](../learn%20nexpro/advanced-project-lab.md) for
 | [Food Donation Allocation](food-donation/) | Allocate usable food lots based on expiry, receiving capacity and priority. | [Open](https://nexpro-playground.vercel.app/projects/food-donation/) |
 | [Utility Meter Anomaly Report](meter-anomaly/) | Flag missing dates, meter resets and above-threshold usage. | [Open](https://nexpro-playground.vercel.app/projects/meter-anomaly/) |
 | [Production Yield Report](production-yield/) | Calculate good, rejected and rework rates for each production batch. | [Open](https://nexpro-playground.vercel.app/projects/production-yield/) |
+
+## Web and browser projects
+
+| Project | What it does | Try it |
+| --- | --- | --- |
+| [Conference Schedule Builder](conference-schedule/) | Build a track agenda and flag overlapping talks by the same speaker. | [Form](https://nexpro-playground.vercel.app/projects/conference-schedule/) · [Report](https://nexpro-playground.vercel.app/projects/conference-schedule/preview.html) |
+| [Bilingual Public Notice Board](bilingual-notices/) | Show a public notice with English and Bengali dates and exact numbers. | [Form](https://nexpro-playground.vercel.app/projects/bilingual-notices/) · [Report](https://nexpro-playground.vercel.app/projects/bilingual-notices/preview.html) |
+| [Course Prerequisite Explorer](course-prerequisites/) | Find available courses, missing prerequisites and dependency cycles. | [Form](https://nexpro-playground.vercel.app/projects/course-prerequisites/) · [Report](https://nexpro-playground.vercel.app/projects/course-prerequisites/preview.html) |
+| [Museum Exhibit Catalog](museum-catalog/) | Organize exhibit details and source links into browsable categories. | [Form](https://nexpro-playground.vercel.app/projects/museum-catalog/) · [Report](https://nexpro-playground.vercel.app/projects/museum-catalog/preview.html) |
+| [Energy Audit Dashboard](energy-audit-dashboard/) | Compare whole kWh against a monthly baseline and show a chart and table. | [Form](https://nexpro-playground.vercel.app/projects/energy-audit-dashboard/) · [Report](https://nexpro-playground.vercel.app/projects/energy-audit-dashboard/preview.html) |
+| [Community Event Signup Preview](community-signup/) | Validate a session time and group size against available seats. | [Form](https://nexpro-playground.vercel.app/projects/community-signup/) · [Report](https://nexpro-playground.vercel.app/projects/community-signup/preview.html) |

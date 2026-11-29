@@ -1,0 +1,12 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert json.stringify(rules.report(json.parse('{"date":"2024-02-29","places":12500,"english":"Community reading day","bengali":"সবার জন্য পাঠের দিন"}'))) == json.stringify(json.parse('{"notices":[{"language":"en-US","date":"February 29, 2024","places":"12,500","notice":"Community reading day"},{"language":"bn-BD","date":"২৯ ফেব্রুয়ারি ২০২৪","places":"১২,৫০০","notice":"সবার জন্য পাঠের দিন"}]}'))
+caught = false
+try
+    rules.report(json.parse('{"date":"2024-02-29","places":-1,"english":"Notice","bengali":"নোটিশ"}'))
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught
