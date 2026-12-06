@@ -1,0 +1,64 @@
+import "std/csv" as csv
+import "std/text" as text
+export report
+
+function whole(value, lower, upper) -> boolean
+    return type_of(value) == "integer" and value >= lower and value <= upper
+end
+
+function checked_list(value) -> list
+    if type_of(value) != "list" or len(value) > 100
+        throw "invalid_input", "Provide a list of up to 100 rows."
+    end
+    return value
+end
+
+function report(data) -> dictionary
+    if type_of(data) != "dictionary"
+        throw "invalid_input", "Provide a JSON object."
+    end
+    lower = data?["minimum"]
+    upper = data?["maximum"]
+    source = data?["csv"]
+    if not whole(lower, -1000000000, 1000000000) or not whole(upper, lower, 1000000000) or type_of(source) != "string" or len(source) > 24000
+        throw "invalid_input", "Provide an ordered whole-number range and CSV of at most 24,000 characters."
+    end
+    try
+        rows = csv.parse(source, ["id", "value"])
+    catch (error)
+        throw "invalid_input", "Provide well-formed CSV with id and value headers."
+    end
+    checked_list(rows)
+    issues = []
+    valid = 0
+    sum_values = 0
+    minimum = null
+    maximum = null
+    index = 0
+    for row in rows
+        index = index + 1
+        raw = trim(row["value"])
+        value = text.parse_int(raw)
+        reason = null
+        if raw == ""
+            reason = "missing"
+        elif value == null
+            reason = "not_an_integer"
+        elif not whole(value, lower, upper)
+            reason = "out_of_range"
+        end
+        if reason != null
+            append(issues, {"id": trim(row["id"]), "row": index, "reason": reason})
+        else
+            valid = valid + 1
+            sum_values = sum_values + value
+            if minimum == null or value < minimum
+                minimum = value
+            end
+            if maximum == null or value > maximum
+                maximum = value
+            end
+        end
+    end
+    return {"total": len(rows), "valid": valid, "minimum": minimum, "maximum": maximum, "sum": sum_values, "issues": issues}
+end

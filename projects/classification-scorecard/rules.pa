@@ -1,0 +1,56 @@
+export report
+
+function whole(value, lower, upper) -> boolean
+    return type_of(value) == "integer" and value >= lower and value <= upper
+end
+
+function checked_list(value) -> list
+    if type_of(value) != "list" or len(value) > 100
+        throw "invalid_input", "Provide a list of up to 100 rows."
+    end
+    return value
+end
+
+function check_row(value)
+    if type_of(value) != "dictionary"
+        throw "invalid_input", "Each row must be an object."
+    end
+end
+
+function bps(count, total)
+    if total == 0
+        return null
+    end
+    return (20000 * count + total) // (2 * total)
+end
+
+function report(data) -> dictionary
+    if type_of(data) != "dictionary"
+        throw "invalid_input", "Provide a JSON object."
+    end
+    items = checked_list(data?["predictions"])
+    tp = 0
+    fp = 0
+    tn = 0
+    fn = 0
+    for item in items
+        check_row(item)
+        actual = item?["actual"]
+        predicted = item?["predicted"]
+        if not whole(actual, 0, 1) or not whole(predicted, 0, 1)
+            throw "invalid_input", "Actual and predicted labels must be integers 0 or 1."
+        end
+        if actual == 1 and predicted == 1
+            tp = tp + 1
+        elif predicted == 1
+            fp = fp + 1
+        elif actual == 1
+            fn = fn + 1
+        else
+            tn = tn + 1
+        end
+    end
+    return {"examples": len(items), "matrix": {"true_positive": tp, "false_positive": fp, "true_negative": tn, "false_negative": fn},
+        "accuracy_bps": bps(tp + tn, len(items)), "precision_bps": bps(tp, tp + fp),
+        "recall_bps": bps(tp, tp + fn), "f1_bps": bps(2 * tp, 2 * tp + fp + fn)}
+end

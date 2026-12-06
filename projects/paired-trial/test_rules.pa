@@ -1,0 +1,14 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+result = rules.report({"pairs": [{"id": "a", "before": 5, "after": 4}, {"id": "b", "before": 2, "after": 4}]})
+assert result["median_delta"] == 0.5
+
+caught = false
+try
+    rules.report(json.parse('{"pairs":[{"id":"A","before":2,"after":1},{"id":"A","before":4,"after":6}]}'))
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

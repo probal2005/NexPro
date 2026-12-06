@@ -1,6 +1,12 @@
 const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 });
 
 const metrics = {
+  'cohort-retention': [['Cohorts', 'cohort_count'], ['Members', 'members'], ['Cohort weeks', 'retention']],
+  'classification-scorecard': [['Examples', 'examples'], ['Accuracy (bp)', 'accuracy_bps'], ['Recall (bp)', 'recall_bps']],
+  'paired-trial': [['Improved', 'improved', 'good'], ['Worsened', 'worsened', 'warn'], ['Median change', 'median_delta']],
+  'survey-crosstab': [['Responses', 'responses'], ['Total weight', 'total_weight'], ['Groups', 'groups']],
+  'numeric-data-profile': [['Rows', 'total'], ['Valid values', 'valid', 'good'], ['Issues', 'issues', 'warn']],
+  'latency-percentiles': [['Requests', 'requests'], ['Above target', 'above_target', 'warn'], ['Overall p95 (ms)', 'overall.p95_ms']],
   'repair-ticket-api': [['Ticket status', 'status'], ['Accepted steps', 'accepted', 'good'], ['Rejected steps', 'rejected', 'warn']],
   'library-renewal-api': [['Eligible to renew', 'eligible'], ['Due date', 'due'], ['Renewals used', 'renewals']],
   'parcel-tracking-api': [['Parcel status', 'status'], ['Accepted scans', 'timeline', 'good'], ['Ignored scans', 'ignored', 'warn']],

@@ -7,6 +7,36 @@ const list = (label, itemName, item) => ({ type: 'list', label, itemName, item }
 const rows = (label, itemName, fields) => list(label, itemName, object(fields));
 
 export const schemas = {
+  'cohort-retention': object({
+    observed_through: number('Last observed week', '1'), weeks: number('Weeks after signup', '1'),
+    members: rows('Members', 'Member', {
+      id: text('Member ID'), joined: number('Signup week', '1'),
+      active: list('Activity weeks', 'Week', number('Week number', '1')),
+    }),
+  }),
+  'classification-scorecard': object({
+    predictions: rows('Prediction pairs', 'Pair', {
+      actual: number('Actual label (0 or 1)', '1'), predicted: number('Predicted label (0 or 1)', '1'),
+    }),
+  }),
+  'paired-trial': object({
+    pairs: rows('Matched measurements', 'Pair', {
+      id: text('Subject ID'), before: number('Baseline measurement', '1'), after: number('Follow-up measurement', '1'),
+    }),
+  }),
+  'survey-crosstab': object({
+    responses: rows('Survey responses', 'Response', {
+      group: text('Group'), choice: text('Choice'), weight: number('Survey weight', '1', 1),
+    }),
+  }),
+  'numeric-data-profile': object({
+    minimum: number('Minimum accepted value', '1'), maximum: number('Maximum accepted value', '1'),
+    csv: multiline('Measurements CSV (id, value)'),
+  }),
+  'latency-percentiles': object({
+    target_ms: number('Latency target (ms)', '1'),
+    requests: rows('Requests', 'Request', { endpoint: text('Endpoint'), ms: number('Latency (ms)', '1') }),
+  }),
   'repair-ticket-api': object({
     ticket: text('Ticket ID'),
     actions: list('Actions in order', 'Action', text('Action (assign, repair, close, unassign, reopen)')),

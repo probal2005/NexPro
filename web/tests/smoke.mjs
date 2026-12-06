@@ -226,6 +226,24 @@ try {
   await page.getByRole('button', { name: 'Run project' }).click();
   await page.getByText('Result updated.', { exact: true }).waitFor();
   assert.equal(JSON.parse(await page.locator('#raw-result').textContent()).rejected, 0);
+  for (const [slug, key, value] of [
+    ['cohort-retention', 'cohort_count', 2], ['classification-scorecard', 'accuracy_bps', 6000],
+    ['paired-trial', 'median_delta', 0], ['survey-crosstab', 'total_weight', 8],
+    ['numeric-data-profile', 'valid', 2], ['latency-percentiles', 'above_target', 1],
+  ]) {
+    await page.goto(new URL(`projects/${slug}/`, base).href);
+    await page.getByText('Result updated.', { exact: true }).waitFor();
+    assert.deepEqual(JSON.parse(await page.locator('#raw-result').textContent())[key], value, slug);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), slug);
+  }
+  await page.getByLabel('Latency target (ms)').fill('-1');
+  await page.getByRole('button', { name: 'Run project' }).click();
+  await page.getByText('The project could not run with these inputs.', { exact: true }).waitFor();
+  assert.match(await page.locator('#summary').textContent(), /nonnegative whole target/);
+  await page.getByLabel('Latency target (ms)').fill('390');
+  await page.getByRole('button', { name: 'Run project' }).click();
+  await page.getByText('Result updated.', { exact: true }).waitFor();
+  assert.equal(JSON.parse(await page.locator('#raw-result').textContent()).above_target, 0);
   assert.deepEqual(external, []);
   console.log('Browser smoke passed: imported form, exact integers, mobile report, CSV download, project diagnostics, test failures, sharing, and two-file CSV validation.');
 } finally {

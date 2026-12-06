@@ -1,0 +1,17 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+empty = rules.report({"predictions": []})
+assert empty["accuracy_bps"] == null
+negative = rules.report({"predictions": [{"actual": 0, "predicted": 0}]})
+assert negative["precision_bps"] == null
+assert negative["accuracy_bps"] == 10000
+
+caught = false
+try
+    rules.report(json.parse('{"predictions":[{"actual":2,"predicted":1}]}'))
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

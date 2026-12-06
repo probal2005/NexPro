@@ -1,0 +1,15 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+result = rules.report({"minimum": -1, "maximum": 1, "csv": "id,value\nA,-1\nB,1\n"})
+assert result["valid"] == 2
+assert result["sum"] == 0
+
+caught = false
+try
+    rules.report(json.parse('{"minimum":10,"maximum":0,"csv":"id,value\\nA,4\\n"}'))
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

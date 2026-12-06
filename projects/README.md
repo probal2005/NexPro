@@ -110,3 +110,14 @@ Follow the [advanced project lab](../learn%20nexpro/advanced-project-lab.md) for
 | [Room Availability API](room-availability-api/) | Find a room with enough seats and report conflicts for a proposed time slot. | [Open](https://nexpro-playground.vercel.app/projects/room-availability-api/) |
 | [API Quota Planner](api-quota-planner/) | Simulate a fixed-minute request quota and show when rejected requests can retry. | [Open](https://nexpro-playground.vercel.app/projects/api-quota-planner/) |
 | [Delivery Event Ledger API](delivery-event-ledger/) | Replay delivery events by ID and distinguish new events, retries, and conflicting reuse. | [Open](https://nexpro-playground.vercel.app/projects/delivery-event-ledger/) |
+
+## Data analysis capstones
+
+| Project | What it does | Live demo |
+| --- | --- | --- |
+| [Cohort Retention Report](cohort-retention/) | Measure exact-week retention for signup cohorts and distinguish future weeks from inactivity. | [Open](https://nexpro-playground.vercel.app/projects/cohort-retention/) |
+| [Binary Classification Scorecard](classification-scorecard/) | Evaluate binary predictions with a confusion matrix, accuracy, precision, recall, and F1. | [Open](https://nexpro-playground.vercel.app/projects/classification-scorecard/) |
+| [Paired Trial Outcome Report](paired-trial/) | Compare matched baseline and follow-up measurements and count the direction of each change. | [Open](https://nexpro-playground.vercel.app/projects/paired-trial/) |
+| [Weighted Survey Cross-Tab](survey-crosstab/) | Summarize weighted choices within each group while retaining raw response counts. | [Open](https://nexpro-playground.vercel.app/projects/survey-crosstab/) |
+| [Numeric Data Quality Profile](numeric-data-profile/) | Profile a numeric CSV column and flag rows with missing, invalid, or out-of-range values. | [Open](https://nexpro-playground.vercel.app/projects/numeric-data-profile/) |
+| [Service Latency Percentiles](latency-percentiles/) | Compare latency percentiles and count service requests above a target. | [Open](https://nexpro-playground.vercel.app/projects/latency-percentiles/) |

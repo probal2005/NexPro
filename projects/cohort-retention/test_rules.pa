@@ -1,0 +1,13 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert rules.report({"observed_through": 0, "weeks": 0, "members": []})["cohort_count"] == 0
+
+caught = false
+try
+    rules.report(json.parse('{"observed_through":12,"weeks":2,"members":[{"id":"A","joined":10,"active":[9]}]}'))
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

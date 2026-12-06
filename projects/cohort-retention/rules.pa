@@ -1,0 +1,77 @@
+export report
+
+function whole(value, lower, upper) -> boolean
+    return type_of(value) == "integer" and value >= lower and value <= upper
+end
+
+function check_row(value)
+    if type_of(value) != "dictionary"
+        throw "invalid_input", "Each row must be an object."
+    end
+end
+
+function required(value) -> string
+    if type_of(value) != "string" or trim(value) == "" or len(value) > 80
+        throw "invalid_input", "Use nonempty labels of at most 80 characters."
+    end
+    return trim(value)
+end
+
+function bps(count, total)
+    if total == 0
+        return null
+    end
+    return (20000 * count + total) // (2 * total)
+end
+
+function report(data) -> dictionary
+    if type_of(data) != "dictionary"
+        throw "invalid_input", "Provide a JSON object."
+    end
+    cutoff = data?["observed_through"]
+    weeks = data?["weeks"]
+    members = data?["members"]
+    if not whole(cutoff, 0, 10000) or not whole(weeks, 0, 12) or type_of(members) != "list" or len(members) > 100
+        throw "invalid_input", "Provide an observation week, a horizon from 0 to 12, and up to 100 members."
+    end
+    ids = {}
+    sizes = {}
+    activity = {}
+    for member in members
+        check_row(member)
+        id = required(member?["id"])
+        joined = member?["joined"]
+        active = member?["active"]
+        if get(ids, id, false) or not whole(joined, 0, cutoff) or type_of(active) != "list" or len(active) > 100
+            throw "invalid_input", "Use unique member IDs, valid signup weeks, and up to 100 activity weeks per member."
+        end
+        ids[id] = true
+        sizes[joined] = get(sizes, joined, 0) + 1
+        counts = get(activity, joined, {})
+        seen = {}
+        for week in active
+            if not whole(week, joined, cutoff)
+                throw "invalid_input", "Activity must fall between signup and the observation week."
+            end
+            if not get(seen, week, false)
+                seen[week] = true
+                counts[week] = get(counts, week, 0) + 1
+            end
+        end
+        activity[joined] = counts
+    end
+    result = []
+    for joined in sorted(keys(sizes))
+        size = sizes[joined]
+        for offset in range(weeks + 1)
+            count = null
+            rate = null
+            if joined + offset <= cutoff
+                count = get(activity[joined], joined + offset, 0)
+                rate = bps(count, size)
+            end
+            append(result, {"joined": joined, "size": size, "week": offset, "active": count, "retention_bps": rate})
+        end
+    end
+    return {"cohort_count": len(sizes), "members": len(members), "retention": result}
+end

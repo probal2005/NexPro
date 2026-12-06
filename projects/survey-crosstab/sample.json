@@ -1,0 +1,1 @@
+{"responses":[{"group":"North","choice":"Bus","weight":3},{"group":"North","choice":"Rail","weight":1},{"group":"South","choice":"Rail","weight":2},{"group":"North","choice":"Bus","weight":2}]}

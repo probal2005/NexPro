@@ -1,0 +1,67 @@
+export report
+
+function whole(value, lower, upper) -> boolean
+    return type_of(value) == "integer" and value >= lower and value <= upper
+end
+
+function checked_list(value) -> list
+    if type_of(value) != "list" or len(value) > 100
+        throw "invalid_input", "Provide a list of up to 100 rows."
+    end
+    return value
+end
+
+function check_row(value)
+    if type_of(value) != "dictionary"
+        throw "invalid_input", "Each row must be an object."
+    end
+end
+
+function required(value) -> string
+    if type_of(value) != "string" or trim(value) == "" or len(value) > 80
+        throw "invalid_input", "Use nonempty labels of at most 80 characters."
+    end
+    return trim(value)
+end
+
+function bps(count, total)
+    if total == 0
+        return null
+    end
+    return (20000 * count + total) // (2 * total)
+end
+
+function report(data) -> dictionary
+    if type_of(data) != "dictionary"
+        throw "invalid_input", "Provide a JSON object."
+    end
+    responses = checked_list(data?["responses"])
+    groups = {}
+    group_weights = {}
+    total = 0
+    for response in responses
+        check_row(response)
+        group = required(response?["group"])
+        choice = required(response?["choice"])
+        weight = response?["weight"]
+        if not whole(weight, 1, 1000000)
+            throw "invalid_input", "Use positive whole weights of at most one million."
+        end
+        choices = get(groups, group, {})
+        cell = get(choices, choice, {"responses": 0, "weight": 0})
+        choices[choice] = {"responses": cell["responses"] + 1, "weight": cell["weight"] + weight}
+        groups[group] = choices
+        group_weights[group] = get(group_weights, group, 0) + weight
+        total = total + weight
+    end
+    breakdown = []
+    for group in sorted(keys(groups))
+        choices = groups[group]
+        for choice in sorted(keys(choices))
+            cell = choices[choice]
+            append(breakdown, {"group": group, "choice": choice, "responses": cell["responses"], "weight": cell["weight"],
+                "share_bps": bps(cell["weight"], group_weights[group])})
+        end
+    end
+    return {"responses": len(responses), "total_weight": total, "groups": len(groups), "breakdown": breakdown}
+end

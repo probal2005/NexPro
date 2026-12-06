@@ -1,0 +1,13 @@
+import "rules.pa" as rules
+import "std/json" as json
+
+assert rules.report({"responses": []})["total_weight"] == 0
+
+caught = false
+try
+    rules.report(json.parse('{"responses":[{"group":"North","choice":"Bus","weight":0}]}'))
+catch (error)
+    assert error["code"] == "invalid_input"
+    caught = true
+end
+assert caught

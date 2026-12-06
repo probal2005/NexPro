@@ -1,0 +1,71 @@
+export report
+
+function whole(value, lower, upper) -> boolean
+    return type_of(value) == "integer" and value >= lower and value <= upper
+end
+
+function checked_list(value) -> list
+    if type_of(value) != "list" or len(value) > 100
+        throw "invalid_input", "Provide a list of up to 100 rows."
+    end
+    return value
+end
+
+function check_row(value)
+    if type_of(value) != "dictionary"
+        throw "invalid_input", "Each row must be an object."
+    end
+end
+
+function required(value) -> string
+    if type_of(value) != "string" or trim(value) == "" or len(value) > 80
+        throw "invalid_input", "Use nonempty labels of at most 80 characters."
+    end
+    return trim(value)
+end
+
+function report(data) -> dictionary
+    if type_of(data) != "dictionary"
+        throw "invalid_input", "Provide a JSON object."
+    end
+    pairs = checked_list(data?["pairs"])
+    changes = []
+    deltas = []
+    seen = {}
+    improved = 0
+    worsened = 0
+    unchanged = 0
+    total = 0
+    for pair in pairs
+        check_row(pair)
+        id = required(pair?["id"])
+        before = pair?["before"]
+        after = pair?["after"]
+        if get(seen, id, false) or not whole(before, 0, 1000000000) or not whole(after, 0, 1000000000)
+            throw "invalid_input", "Provide unique IDs and nonnegative whole measurements of at most one billion."
+        end
+        seen[id] = true
+        delta = after - before
+        if delta < 0
+            improved = improved + 1
+        elif delta > 0
+            worsened = worsened + 1
+        else
+            unchanged = unchanged + 1
+        end
+        total = total + delta
+        append(deltas, delta)
+        append(changes, {"id": id, "before": before, "after": after, "delta": delta})
+    end
+    median = null
+    if len(deltas) > 0
+        ordered = sorted(deltas)
+        middle = len(ordered) // 2
+        median = ordered[middle]
+        if len(ordered) % 2 == 0
+            median = (ordered[middle - 1] + ordered[middle]) / 2
+        end
+    end
+    return {"pairs": len(pairs), "improved": improved, "worsened": worsened, "unchanged": unchanged,
+        "total_delta": total, "median_delta": median, "changes": changes}
+end

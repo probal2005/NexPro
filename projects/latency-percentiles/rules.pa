@@ -1,0 +1,73 @@
+export report
+
+function whole(value, lower, upper) -> boolean
+    return type_of(value) == "integer" and value >= lower and value <= upper
+end
+
+function checked_list(value) -> list
+    if type_of(value) != "list" or len(value) > 100
+        throw "invalid_input", "Provide a list of up to 100 rows."
+    end
+    return value
+end
+
+function check_row(value)
+    if type_of(value) != "dictionary"
+        throw "invalid_input", "Each row must be an object."
+    end
+end
+
+function required(value) -> string
+    if type_of(value) != "string" or trim(value) == "" or len(value) > 80
+        throw "invalid_input", "Use nonempty labels of at most 80 characters."
+    end
+    return trim(value)
+end
+
+function percentile(ordered, percent)
+    if len(ordered) == 0
+        return null
+    end
+    rank = (len(ordered) * percent + 99) // 100
+    return ordered[rank - 1]
+end
+
+function report(data) -> dictionary
+    if type_of(data) != "dictionary"
+        throw "invalid_input", "Provide a JSON object."
+    end
+    target = data?["target_ms"]
+    items = checked_list(data?["requests"])
+    if not whole(target, 0, 1000000000)
+        throw "invalid_input", "Provide a nonnegative whole target in milliseconds."
+    end
+    all_ms = []
+    groups = {}
+    slow = {}
+    above = 0
+    for item in items
+        check_row(item)
+        endpoint = required(item?["endpoint"])
+        ms = item?["ms"]
+        if not whole(ms, 0, 1000000000)
+            throw "invalid_input", "Latency must be a nonnegative whole number of milliseconds."
+        end
+        values = get(groups, endpoint, [])
+        append(values, ms)
+        groups[endpoint] = values
+        append(all_ms, ms)
+        if ms > target
+            slow[endpoint] = get(slow, endpoint, 0) + 1
+            above = above + 1
+        end
+    end
+    endpoints = []
+    for endpoint in sorted(keys(groups))
+        ordered = sorted(groups[endpoint])
+        append(endpoints, {"endpoint": endpoint, "samples": len(ordered), "above_target": get(slow, endpoint, 0),
+            "p50_ms": percentile(ordered, 50), "p95_ms": percentile(ordered, 95), "p99_ms": percentile(ordered, 99)})
+    end
+    ordered = sorted(all_ms)
+    return {"requests": len(items), "above_target": above, "overall":
+        {"p50_ms": percentile(ordered, 50), "p95_ms": percentile(ordered, 95), "p99_ms": percentile(ordered, 99)}, "endpoints": endpoints}
+end
