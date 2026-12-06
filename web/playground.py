@@ -14,6 +14,7 @@ from nexpro.interpreter import Interpreter
 from nexpro.loader import load_program
 from nexpro.standard import _csv_parse
 from nexpro.testing import run_case
+from nexpro.typecheck import check_program
 
 
 class PlaygroundOutput(StringIO):
@@ -184,7 +185,10 @@ def run_playground(source, action, input_text="", modules_json="{}", trace_enabl
             output.write(f"{details}\n{summary}" if details else summary)
             return response(not failures)
         if action == "check":
-            return dumps({"ok": True, "output": "Syntax OK", "diagnostics": []})
+            issues = check_program(tree)
+            if issues:
+                return response(False, "\n".join(map(str, issues)), [diagnostic(error, entry) for error in issues])
+            return dumps({"ok": True, "output": "Syntax and types OK", "diagnostics": []})
         if action == "compile":
             return dumps({"ok": True, "output": compile_program(tree)})
         with redirect_stdout(output):

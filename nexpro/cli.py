@@ -160,6 +160,11 @@ def main(argv=None):
     compiler = commands.add_parser("compile", help="Compile a NexPro program to Python")
     compiler.add_argument("source", type=Path, nargs="?")
     compiler.add_argument("-o", "--output", type=Path, help="Output path (default: SOURCE.py)")
+    formatter = commands.add_parser("fmt", help="Normalize whitespace in a NexPro source file")
+    formatter.add_argument("source", type=Path)
+    format_mode = formatter.add_mutually_exclusive_group()
+    format_mode.add_argument("--check", action="store_true", help="Exit 1 if formatting would change the file")
+    format_mode.add_argument("--write", action="store_true", help="Write the formatted source back to the file")
     initialize = commands.add_parser("init", help="Create a NexPro project")
     initialize.add_argument("directory", type=Path, nargs="?", default=Path("."))
     commands.add_parser("lock", help="Write a dependency lock after reviewing resolved packages")
@@ -168,9 +173,10 @@ def main(argv=None):
     publish_command = package_commands.add_parser("publish")
     publish_command.add_argument("registry", type=Path)
     install_command = package_commands.add_parser("install")
-    install_command.add_argument("registry", type=Path)
+    install_command.add_argument("registry", help="A local directory or HTTPS registry URL")
     install_command.add_argument("name")
     install_command.add_argument("version")
+    install_command.add_argument("--sha256", help="Expected package artifact hash, required for HTTPS")
     commands.add_parser("bundle", help="Write a portable Playground project bundle as JSON")
     deps = commands.add_parser("deps", help="Show the local dependency graph and package versions")
     deps.add_argument("--paths", action="store_true", help="Print the original path-only dependency graph")
@@ -209,6 +215,25 @@ def main(argv=None):
         return 0
 
     try:
+        if args.command == "fmt":
+            from nexpro.formatter import format_source
+
+            if args.source.suffix != ".pa":
+                raise NexProError("NexPro source files must end with '.pa'")
+            with args.source.open(encoding="utf-8", newline="") as stream:
+                source = stream.read()
+            # Keep a CRLF file in CRLF and preserve the contents of multiline strings.
+            formatted = format_source(source, str(args.source))
+            if args.check:
+                if formatted != source:
+                    print(f"Formatting needed: {args.source}", file=sys.stderr)
+                    return 1
+            elif args.write:
+                if formatted != source:
+                    args.source.write_bytes(formatted.encode("utf-8"))
+            else:
+                sys.stdout.write(formatted.replace("\r\n", "\n"))
+            return 0
         if args.command == "init":
             init_project(args.directory)
             print(f"Initialized NexPro project in {args.directory}")
@@ -226,7 +251,7 @@ def main(argv=None):
                 if args.package_command == "publish":
                     print(publish(project, args.registry))
                 else:
-                    print(install(project, args.registry, args.name, args.version))
+                    print(install(project, args.registry, args.name, args.version, args.sha256))
                 return 0
             if args.command == "bundle":
                 print(json.dumps(bundle_project(project), ensure_ascii=False))

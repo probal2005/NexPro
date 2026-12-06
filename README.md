@@ -107,6 +107,7 @@ typed data, HTML and CSS, server applications, and advanced runtime projects.
 | --- | --- |
 | `nexpro run file.pa` | Run a program. Add `--trace` to see executed statements. Pass program arguments after `--`. |
 | `nexpro check --types file.pa` | Check syntax, imports, exports, and types. Use `--project` to include tests or `--json` for structured diagnostics. |
+| `nexpro fmt file.pa --check` | Check whitespace formatting in development builds. Use `--write` to apply it. |
 | `nexpro compile file.pa -o file.py` | Generate standalone Python. |
 | `nexpro init my-project` | Create a project manifest and starter file. |
 | `nexpro test` | Run native tests and named manifest cases. |

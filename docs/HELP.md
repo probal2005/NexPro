@@ -31,6 +31,7 @@ Use `py -3` for Python commands if `python` is unavailable.
 | --- | --- |
 | `nexpro run file.pa` | Interpret the program. Add `--trace` to print executed source locations to standard error. |
 | `nexpro check file.pa` | Validate syntax and imports without executing statements. Add `--types` for [static checking](types.md) and `--json` for structured diagnostics. |
+| `nexpro fmt file.pa` | Preview whitespace formatting in development builds. Add `--check` for CI or `--write` to update the source. |
 | `nexpro compile file.pa -o file.py` | Generate a Python script. Omit `-o` to replace the source extension with `.py` in the output path. |
 | `nexpro init my-project` | Create a project manifest and starter program. |
 | `nexpro lock` | Record the dependency graph and source hashes. |

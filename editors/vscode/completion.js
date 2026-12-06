@@ -7,7 +7,7 @@ const builtins = {
   download_csv: 'download_csv(filename, text) — Export a CSV file.',
   field_check: 'field_check(label, condition, message) — Validate a declared field.',
   select_field: 'select_field(label, options, default) — Declare a dropdown.',
-  float: 'float(value) — Convert a value to a decimal number.',
+  float: 'float(value) — Convert a value to a binary floating-point number.',
   get: 'get(dictionary, key, default) — Look up a key with a fallback.',
   input: 'input() — Read a line.',
   int: 'int(value) — Convert a value to an integer.',

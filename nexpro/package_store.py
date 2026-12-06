@@ -1,4 +1,4 @@
-"""Dependency locks and versioned source artifacts for local registries."""
+"""Dependency locks and versioned source artifacts for local and HTTPS registries."""
 
 import hashlib
 import json
@@ -8,6 +8,8 @@ import shutil
 import tempfile
 from pathlib import Path, PurePosixPath
 from posixpath import relpath
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, build_opener
 
 from nexpro.errors import NexProError
 from nexpro.loader import package_scope
@@ -165,10 +167,40 @@ def publish(project, registry):
     return path
 
 
-def _artifact_files(path, name, version):
-    if path.stat().st_size > _MAX_ARTIFACT:
+class _RegistryRedirect(HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        if urlsplit(new_url).scheme != "https":
+            raise NexProError("Package registry redirects must use HTTPS.")
+        return super().redirect_request(request, response, code, message, headers, new_url)
+
+
+def _artifact_bytes(registry, name, version, checksum):
+    _identity(name, version)
+    if checksum is not None and not re.fullmatch(r"[0-9a-fA-F]{64}", checksum):
+        raise NexProError("A package SHA-256 must contain exactly 64 hexadecimal digits.")
+    location = str(registry)
+    if "://" in location:
+        parsed = urlsplit(location)
+        if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None
+                or parsed.query or parsed.fragment):
+            raise NexProError("Provide an HTTPS registry URL without credentials, a query, or a fragment.")
+        if checksum is None:
+            raise NexProError("An HTTPS registry requires --sha256 with the trusted artifact hash.")
+        url = f"{location.rstrip('/')}/{name}/{version}.nexpkg"
+        source = build_opener(_RegistryRedirect()).open(url, timeout=15)
+    else:
+        source = _artifact_path(Path(registry), name, version).open("rb")
+    with source:
+        data = source.read(_MAX_ARTIFACT + 1)
+    if len(data) > _MAX_ARTIFACT:
         raise NexProError("Package artifact exceeds 16 MiB.")
-    document = json.loads(path.read_text(encoding="utf-8"))
+    if checksum is not None and hashlib.sha256(data).hexdigest() != checksum.lower():
+        raise NexProError("Package artifact SHA-256 does not match the expected hash.")
+    return data
+
+
+def _artifact_files(data, name, version):
+    document = json.loads(data.decode("utf-8"))
     if not isinstance(document, dict) or (document.get("format"), document.get("name"), document.get("version")) != (1, name, version):
         raise NexProError("Package artifact identity does not match the requested version.")
     files = document.get("files")
@@ -190,8 +222,9 @@ def _artifact_files(path, name, version):
     return files
 
 
-def install(project, registry, name, version):
-    files = _artifact_files(_artifact_path(registry, name, version), name, version)
+def install(project, registry, name, version, checksum=None):
+    data = _artifact_bytes(registry, name, version, checksum)
+    files = _artifact_files(data, name, version)
     destination = project.root / ".nexpro" / "packages" / name / version
     if not destination.resolve().is_relative_to(project.root):
         raise NexProError("Package installation path leaves the project.")

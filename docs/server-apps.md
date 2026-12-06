@@ -99,3 +99,25 @@ debug adapter for breakpoints. Use named exceptions and composition to
 keep application logic testable. Use `finally` for deterministic cleanup.
 
 See the [examples and run instructions](../examples/server-apps/README.md).
+
+
+## Deploy a JSON API with ASGI
+
+The development checkout includes `nexpro.asgi.create_app`. In your .pa
+entry file, construct a `std/http` router in a global variable named `app`
+and register its routes. Put the following in `service.py` next to it:
+
+```python
+from pathlib import Path
+from nexpro.asgi import create_app
+
+app = create_app(Path(__file__).with_name("api.pa"))
+```
+
+Install NexPro from source and install a Python ASGI server such as Uvicorn.
+Run `uvicorn service:app` to try locally. Configure access controls and TLS
+through your deployment platform. The adapter accepts JSON bodies up to
+1 MiB and serializes handler execution within each worker. Workers have
+separate state. Use a shared database for shared state. The adapter does
+not forward cookies or support multipart input. An optional `io_root`
+keyword grants access to an existing data directory.

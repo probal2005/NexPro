@@ -41,7 +41,7 @@ function activate(context) {
       const executable = config.get('executablePath');
       let stdout;
       try {
-        const args = ['check', '--json', uri.fsPath];
+        const args = ['check', '--json', '--types', uri.fsPath];
         if (manual) args.push('--project');
         ({ stdout } = await run(executable, args, { timeout: 7000 }));
       } catch (error) {

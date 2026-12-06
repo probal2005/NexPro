@@ -6,7 +6,7 @@ from pathlib import Path, PureWindowsPath
 from threading import Condition
 from urllib.parse import urlsplit
 
-from nexpro.standard import _CodedError, _FunctionValue
+from nexpro.standard import _CodedError, _FunctionValue, _Iterator, _csv_schema, _csv_validation_events
 
 
 _HOST = ContextVar("nexpro_host", default=(None, False, False))
@@ -689,6 +689,25 @@ def _stream_write(handle, value):
 @_io_error
 def _stream_flush(handle):
     _file_stream(handle).flush()
+
+
+def _csv_file_validate_rows(name, schema):
+    _host_path(name)
+    schema = _csv_schema(schema)
+
+    def validate():
+        try:
+            with _host_path(name).open(encoding="utf-8-sig", newline="") as source:
+                yield from _csv_validation_events(source, schema)
+        except OSError as error:
+            raise _CodedError("io_error", str(error)) from error
+        except UnicodeError as error:
+            raise _CodedError("invalid_encoding", "CSV files must be UTF-8.") from error
+
+    return _Iterator(validate())
+
+
+HOST_MODULES["std/csv_file"] = {"validate_rows": _csv_file_validate_rows}
 
 
 # Local tasks and synchronization

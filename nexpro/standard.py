@@ -1105,57 +1105,82 @@ def _csv_parse(text, required=None):
         raise ValueError(f"Invalid CSV near line {reader.line_num}: {error}") from error
 
 
-def _csv_validate(text, schema):
-    """Return typed valid records and line-numbered issues from a CSV."""
+def _csv_schema(schema):
     types = ("text", "integer", "nonnegative_integer", "number", "boolean")
-    if not isinstance(text, str):
-        raise TypeError("CSV input must be text.")
     if not isinstance(schema, dict) or any(
         not isinstance(name, str) or not name or kind not in types for name, kind in schema.items()
     ):
         raise TypeError("CSV validation requires a dictionary of column names and supported types.")
+    return dict(schema)
 
-    reader = csv.reader(StringIO(text.removeprefix("\ufeff"), newline=""), strict=True)
-    report = {"rows": [], "issues": [], "accepted": 0, "rejected": 0, "complete": False}
+
+def _csv_validation_events(source, schema):
+    reader = csv.reader(source, strict=True)
+
+    def rejected(line, issues, terminal=None):
+        return {"kind": terminal or "rejected", "line": line, "row": None, "issues": issues}
+
+    def issue(line, message, column=None):
+        return {"line": line, "column": column, "message": message}
+
     try:
         headers = _csv_headers(reader, schema)
     except (ValueError, csv.Error) as error:
-        report["issues"].append({"line": max(1, reader.line_num), "column": None, "message": str(error)})
-        return report
+        line = max(1, reader.line_num)
+        yield rejected(line, [issue(line, str(error))], terminal="header_error")
+        return
     if headers is None:
-        report["complete"] = True
-        return report
+        return
 
     while True:
         line = reader.line_num + 1
         try:
             values = next(reader)
         except StopIteration:
-            report["complete"] = True
-            break
+            return
         except csv.Error as error:
-            report["issues"].append({"line": line, "column": None, "message": f"Invalid CSV: {error}"})
-            report["rejected"] += 1
-            break
+            yield rejected(line, [issue(line, f"Invalid CSV: {error}")], terminal="record_error")
+            return
         if not values:
             continue
         if len(values) != len(headers):
-            report["issues"].append({"line": line, "column": None, "message": "Wrong number of columns."})
-            report["rejected"] += 1
+            yield rejected(line, [issue(line, "Wrong number of columns.")])
             continue
 
         row = dict(zip(headers, values))
-        before = len(report["issues"])
+        issues = []
         for name, kind in schema.items():
             try:
                 row[name] = _csv_validate_cell(row[name], kind)
             except (ValueError, OverflowError) as error:
-                report["issues"].append({"line": line, "column": name, "message": str(error)})
-        if len(report["issues"]) == before:
-            report["rows"].append(row)
+                issues.append(issue(line, str(error), name))
+        if issues:
+            yield rejected(line, issues)
+        else:
+            yield {"kind": "accepted", "line": line, "row": row, "issues": []}
+
+
+def _csv_validate_rows(text, schema):
+    if not isinstance(text, str):
+        raise TypeError("CSV input must be text.")
+    schema = _csv_schema(schema)
+    return _Iterator(_csv_validation_events(StringIO(text.removeprefix("\ufeff"), newline=""), schema))
+
+
+def _csv_validate(text, schema):
+    """Return typed valid records and line-numbered issues from a CSV."""
+    rows = _csv_validate_rows(text, schema)
+    report = {"rows": [], "issues": [], "accepted": 0, "rejected": 0, "complete": True}
+    for event in rows:
+        if event["kind"] == "accepted":
+            report["rows"].append(event["row"])
             report["accepted"] += 1
         else:
-            report["rejected"] += 1
+            report["issues"].extend(event["issues"])
+            if event["kind"] in ("header_error", "record_error"):
+                report["complete"] = False
+            if event["kind"] != "header_error":
+                report["rejected"] += 1
     return report
 
 
@@ -1532,7 +1557,7 @@ STANDARD_MODULES = {
     "std/dict": {"has": _dict_has, "remove": _dict_remove, "merge": _dict_merge,
                  "values": _dict_values, "items": _dict_items},
     "std/math": {"abs": abs, "round": round, "sqrt": math.sqrt},
-    "std/csv": {"parse": _csv_parse, "stringify": _csv_stringify, "validate": _csv_validate},
+    "std/csv": {"parse": _csv_parse, "stringify": _csv_stringify, "validate": _csv_validate, "validate_rows": _csv_validate_rows},
     "std/json": {"parse": _json_parse, "stringify": _json_stringify},
 }
 

@@ -107,12 +107,17 @@ try {
   const source = page.locator('#source');
   await source.fill(bundle.source.replace('pkg/rules', 'missing.pa'));
   await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('button', { name: 'Check syntax' }).click();
+  await page.getByRole('button', { name: 'Check syntax and types' }).click();
   await page.getByText('Program failed', { exact: true }).waitFor();
   const problem = await page.locator('#result').textContent();
   assert.match(problem, /File   : main\.pa/);
   assert.match(problem, /Line   : 1/);
   assert.match(problem, /Check the module filename/);
+  await source.fill('let quantity: integer = "four"');
+  const menu = page.getByRole('button', { name: 'More', exact: true });
+  if (!await page.locator('#action-panel').isVisible()) await menu.click();
+  await page.getByRole('button', { name: 'Check syntax and types' }).click();
+  await page.locator('#result').getByText(/expects integer, got string/).waitFor();
   await source.fill(bundle.source);
   await page.getByRole('button', { name: 'Run code' }).click();
   await page.getByText('Run complete', { exact: true }).waitFor();

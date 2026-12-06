@@ -4,6 +4,14 @@ All notable changes to NexPro will be documented here.
 
 ---
 
+## Unreleased
+
+- Added incremental CSV validation for text and for local UTF-8 files with an explicit I/O grant.
+- Added an ASGI adapter for NexPro JSON APIs.
+- Added checksummed package installation from HTTPS registries.
+- Added a whitespace formatter with check, preview, and write modes.
+- Enabled static type diagnostics in the Playground and VS Code.
+
 ## v13.0.0
 
 - Added worker task groups, timers, concurrent HTTP and socket operations, and event emitters.

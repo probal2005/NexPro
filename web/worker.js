@@ -1,7 +1,7 @@
 const RUNTIME_URL = new URL('pyodide/', self.location.href).href;
 const MODULES = [
   '__init__', '__version__', 'ast', 'compiler', 'data_builtins', 'errors',
-  'host', 'interop', 'interpreter', 'lexer', 'libraries', 'loader', 'parser', 'runtime', 'standard', 'testing', 'tokens', 'web_api',
+  'host', 'interop', 'interpreter', 'lexer', 'libraries', 'loader', 'parser', 'runtime', 'standard', 'testing', 'tokens', 'typecheck', 'web_api',
 ];
 
 async function loadFile(path) {

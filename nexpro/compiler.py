@@ -199,7 +199,7 @@ class GeneratedCode(list):
         runtime = runtime.replace("# NexPro data built-ins", getsource(data_builtins).rstrip())
         runtime = runtime.replace("# NexPro standard modules", getsource(standard).rstrip())
         if include_host:
-            host_source = getsource(host).replace("from nexpro.standard import _CodedError, _FunctionValue\n", "")
+            host_source = getsource(host).replace("from nexpro.standard import _CodedError, _FunctionValue, _Iterator, _csv_schema, _csv_validation_events\n", "")
             runtime = runtime.replace("# NexPro host modules", host_source.rstrip() + "\nSTANDARD_MODULES.update(HOST_MODULES)")
         else:
             runtime = runtime.replace("# NexPro host modules\n", "").replace("        _compiled_host_args()\n", "")

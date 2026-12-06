@@ -18,9 +18,9 @@ file and its project using the installed NexPro CLI.
 
 Open a `.pa` file and select **NexPro: Check Syntax** from the Command Palette.
 The command saves the file and runs `nexpro check --json --project`. Open the
-**Problems** panel for syntax, import, and export diagnostics from the entry
-file and native test files. Import and export diagnostics include hints
-where available. Use NexPro CLI 5.1 or later.
+**Problems** panel for syntax, import, export, and static type diagnostics
+from the entry file and native test files. Import and export diagnostics
+include hints where available. Use the NexPro 13.0 CLI or a newer build.
 
 Trusted workspaces also check on save. Set `nexpro.checkOnSave` to `false`
 to use only the manual command. If VS Code cannot find the CLI, set

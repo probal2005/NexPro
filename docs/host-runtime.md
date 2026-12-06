@@ -71,6 +71,25 @@ with its extra as shown above, substituting `mongo` when needed.
 A custom CA path is relative to the I/O root and also requires `--io-root`.
 Supply credentials through private configuration or standard input.
 
+## Incremental CSV validation
+
+Use `std/csv_file.validate_rows(path, schema)` with `--io-root` to read a UTF-8
+CSV file incrementally. The file can begin with a UTF-8 BOM. The path is
+relative to the granted directory. The interpreter and compiled Python
+support this API. Playground programs can use `std/csv.validate_rows(text, schema)`
+to process text already provided to the browser.
+
+Each event contains `kind`, `line`, `row`, and `issues`. The line is the
+one-based physical line at which the record starts. Accepted events contain
+the converted row. Rejected events describe width or field errors and allow
+reading subsequent records. A `header_error` or `record_error` is terminal.
+Iterating a file opens it on demand and closes it at EOF. Use
+`std/iter.close` in `finally` to close it when leaving early.
+
+See [the streaming CSV example](../examples/stream_csv.pa). Put
+`measurements.csv` with a `quantity` column in a local data directory and run
+`nexpro run examples/stream_csv.pa --io-root DATA_DIRECTORY`.
+
 ## Package locks and publishing
 
 Run `nexpro package publish REGISTRY` inside a project whose manifest has a
@@ -84,6 +103,16 @@ The command copies the release into `.nexpro/packages` and prints a relative
 path. Use that path in the consuming manifest's dependency entry and keep
 your version requirement. Commit the application manifest and
 `nexpro.lock`, and make the same installed artifact available when rebuilding.
+
+A static HTTPS registry serves the same `NAME/VERSION.nexpkg` paths.
+Install with an independently trusted SHA-256 of the exact artifact bytes:
+
+```sh
+nexpro package install https://packages.example/releases rules 1.0.0 --sha256 HASH
+```
+
+A checksum mismatch stops installation before any package files are written.
+The installed path is used in the manifest as with a local registry.
 
 `nexpro lock` records the resolved graph and SHA-256 fingerprints of
 dependency manifests and source. New locks normalize CRLF to LF and the CLI accepts existing format 1 locks. Run, check, compile, test, bundle, and dependency inspection verify an existing lock.
